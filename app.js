@@ -297,9 +297,14 @@
       return;
     }
 
-    const isMoving = sc.c1.action === 'walk' || sc.c1.action === 'run';
-    const scrollOffset = isMoving ? lt * (sc.c1.action === 'run' ? 210 : 95) : globalT * 18;
-    const groundY = window.SceneEnvironments.drawEnvironment(targetCtx, sc.env, W, H, globalT, scrollOffset);
+    const isMoving = sc.c1.action === 'walk' || sc.c1.action === 'run' || (sc.c2.enabled && (sc.c2.action === 'walk' || sc.c2.action === 'run'));
+    const scrollOffset = isMoving ? lt * ((sc.c1.action === 'run' || sc.c2.action === 'run') ? 210 : 95) : globalT * 18;
+    const sitAction = sc.c1.action !== 'idle' ? sc.c1.action : (sc.c2.enabled ? sc.c2.action : 'idle');
+    const sitEmotion = sc.c1.action !== 'idle' ? sc.c1.emotion : (sc.c2.enabled ? sc.c2.emotion : sc.c1.emotion);
+    const groundY = window.SceneEnvironments.drawEnvironment(targetCtx, sc.env, W, H, globalT, scrollOffset, {
+      action: sitAction,
+      emotion: sitEmotion
+    });
 
     const baseScale = clamp(Math.min(W, H) / 480, 0.85, 1.75);
     const textMode = $('textMode').value;

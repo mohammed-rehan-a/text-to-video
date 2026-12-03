@@ -47,8 +47,12 @@
     { id: 'space', label: 'Outer Space' },
     { id: 'sunset', label: 'Sunset Beach' },
     { id: 'studio', label: 'Cozy Studio / Desk' },
-    { id: 'stage', label: 'Spotlight Stage' },
-    { id: 'rain', label: 'Rainy Street' }
+    { id: 'stage', label: 'Party / Spotlight Stage' },
+    { id: 'rain', label: 'Rainy Street' },
+    { id: 'castle', label: 'Mystic Castle' },
+    { id: 'snow', label: 'Snowy Mountains' },
+    { id: 'sky', label: 'Soaring Sky & Clouds' },
+    { id: 'cafe', label: 'Cozy Cafe / Kitchen' }
   ];
 
   const PRESETS = {
@@ -130,14 +134,43 @@
 
   const ENV_RULES = [
     { id: 'space', re: /\b(space|planets?|moon|galaxy|mars|orbit|cosmos|nebula|asteroids?|rocket|launchpad)\b/i },
-    { id: 'city', re: /\b(city|futuristic|cyber|neon|street|buildings?|downtown|urban|skyline|town)\b/i },
-    { id: 'forest', re: /\b(forest|woods|trees?|park|nature|garden|meadow|grass|mountain)\b/i },
-    { id: 'sunset', re: /\b(sunset|sunrise|beach|ocean|sea|island|golden|evening)\b/i },
-    { id: 'studio', re: /\b(studio|office|desk|room|coffee|cafe|shop|home|laptop|coding)\b/i },
-    { id: 'stage', re: /\b(stage|spotlight|show|concert|theater|launch|presentation|demo)\b/i },
-    { id: 'rain', re: /\b(rain|rainy|storm|umbrella|thunder|puddle|wet)\b/i },
-    { id: 'aurora', re: /\b(aurora|night|stars|starry|sky|dream|sleep|moonlight)\b/i }
+    { id: 'castle', re: /\b(castle|kingdom|palace|tower|dungeon|throne|dragon|enchanted|mystic)\b/i },
+    { id: 'snow', re: /\b(snow|snowy|winter|ice|icy|glacier|blizzard|ski|frozen|cold|arctic)\b/i },
+    { id: 'aurora', re: /\b(aurora|night|stars|starry|dream|sleep|moonlight|midnight)\b/i },
+    { id: 'sky', re: /\b(sky|clouds?|airborne|wings?|soar(?:ing)?|airplane|bird)\b/i },
+    { id: 'cafe', re: /\b(cafe|coffee|kitchen|restaurant|bakery|dinner|breakfast|lunch|tea|cook(?:ing)?|bake|baking|pizza)\b/i },
+    { id: 'city', re: /\b(city|futuristic|cyber|neon|street|buildings?|downtown|urban|skyline|town|traffic)\b/i },
+    { id: 'forest', re: /\b(forest|woods|trees?|park|nature|garden|meadow|grass|jungle|camping)\b/i },
+    { id: 'sunset', re: /\b(sunset|sunrise|beach|ocean|sea|island|golden|evening|vacation|summer|waves)\b/i },
+    { id: 'studio', re: /\b(studio|office|desk|room|home|laptop|coding|prototype|startup|school|classroom|library|study)\b/i },
+    { id: 'stage', re: /\b(stage|spotlight|show|concert|theater|launch|presentation|demo|party|disco|festival)\b/i },
+    { id: 'rain', re: /\b(rain|rainy|storm|umbrella|thunder|puddle|wet|monsoon|gloomy)\b/i }
   ];
+
+  function inferSituationEnv(rawLine, c1Type, c1Action, c1Emotion, c2Type, c2Action, idx, prevEnv) {
+    const explicit = detectMatch(ENV_RULES, rawLine, null);
+    if (explicit) return explicit;
+
+    const actions = [c1Action, c2Action];
+    if (actions.includes('celebrate') || actions.includes('dance')) return 'stage';
+    if (actions.includes('magic')) return c1Type === 'wizard' ? 'castle' : 'aurora';
+    if (actions.includes('fly')) return (c1Type === 'astronaut' || c1Type === 'alien') ? 'space' : 'sky';
+    if (actions.includes('code')) return 'studio';
+    if (actions.includes('sleep')) return 'aurora';
+    if (actions.includes('sad') || c1Emotion === 'sad') return 'rain';
+
+    if (c1Type === 'astronaut' || c1Type === 'alien' || c2Type === 'alien') return 'space';
+    if (c1Type === 'chef') return 'cafe';
+    if (c1Type === 'wizard') return 'castle';
+    if (c1Type === 'robot') return 'city';
+
+    const fallbackOrder = ['aurora', 'studio', 'forest', 'city', 'sunset', 'cafe', 'stage', 'snow'];
+    let candidate = fallbackOrder[idx % fallbackOrder.length];
+    if (candidate === prevEnv) {
+      candidate = fallbackOrder[(idx + 1) % fallbackOrder.length];
+    }
+    return candidate;
+  }
 
   function hashString(str) {
     let h = 0;
@@ -212,8 +245,7 @@
 
     const castMap = {};
     const castOrder = [];
-    const envsOrder = ['aurora', 'city', 'forest', 'sunset', 'space', 'studio'];
-    let lastExplicitEnv = null;
+    let prevSceneEnv = null;
 
     // Pre-scan named characters & "Name the role" hints across the whole script for consistent casting
     for (const rawLine of lines) {
@@ -239,16 +271,12 @@
     return lines.map((rawLine, idx) => {
       const prev = prevScenes[idx];
       if (preserveManual && prev && prev.manual && prev.rawLine === rawLine) {
-        lastExplicitEnv = prev.env;
+        prevSceneEnv = prev.env;
         return prev;
       }
 
       const segments = rawLine.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
       const hasTurnTaking = segments.length >= 2;
-
-      const explicitEnv = detectMatch(ENV_RULES, rawLine, null);
-      if (explicitEnv) lastExplicitEnv = explicitEnv;
-      const env = explicitEnv || lastExplicitEnv || envsOrder[idx % envsOrder.length];
 
       let c1Profile = null;
       let c2Profile = null;
@@ -394,6 +422,17 @@
       }
 
       const activeSpeaker = c1Text ? (c1Profile.name || '') : (c2Profile.name || '');
+      const env = inferSituationEnv(
+        rawLine,
+        c1Profile.type,
+        c1Action,
+        c1Emotion,
+        c2Enabled ? c2Profile.type : '',
+        c2Enabled ? c2Action : '',
+        idx,
+        prevSceneEnv
+      );
+      prevSceneEnv = env;
 
       return {
         id: idx,

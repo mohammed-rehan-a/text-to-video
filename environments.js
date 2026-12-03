@@ -43,7 +43,6 @@
 
     drawStars(ctx, W, H, t, 55, groundY * 0.78);
 
-    // Shimmering aurora ribbons
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const ribbons = [
@@ -68,7 +67,6 @@
     });
     ctx.restore();
 
-    // Distant mountains
     ctx.fillStyle = '#0e1736';
     ctx.beginPath();
     ctx.moveTo(0, groundY);
@@ -79,14 +77,12 @@
     ctx.closePath();
     ctx.fill();
 
-    // Ground
     const gnd = ctx.createLinearGradient(0, groundY, 0, H);
     gnd.addColorStop(0, '#16284c');
     gnd.addColorStop(1, '#0b1224');
     ctx.fillStyle = gnd;
     ctx.fillRect(0, groundY, W, H - groundY);
 
-    // Soft fireflies
     for (let i = 0; i < 14; i++) {
       const fx = ((seeded(i + 9) * W + t * (12 + (i % 4) * 5)) % (W + 40)) - 20;
       const fy = groundY - 20 - seeded(i + 50) * (H * 0.28) + Math.sin(t * 2 + i) * 10;
@@ -108,13 +104,11 @@
 
     drawStars(ctx, W, H, t, 30, groundY * 0.45);
 
-    // Moon glow
     ctx.fillStyle = 'rgba(255, 236, 179, 0.9)';
     ctx.beginPath();
     ctx.arc(W * 0.82, H * 0.18, Math.min(W, H) * 0.055, 0, Math.PI * 2);
     ctx.fill();
 
-    // Parallax buildings
     const layers = [
       { count: 14, speed: 0.18, color: '#1b143b', maxH: H * 0.46, winAlpha: 0.18 },
       { count: 11, speed: 0.35, color: '#261b50', maxH: H * 0.36, winAlpha: 0.38 }
@@ -125,13 +119,12 @@
       for (let i = -1; i < layer.count + 1; i++) {
         const idx = i + li * 40;
         const bh = layer.maxH * (0.45 + seeded(idx + 5) * 0.55);
-        const shift = ((scrollOffset * layer.speed) % bw);
+        const shift = (scrollOffset * layer.speed) % bw;
         const bx = i * bw - shift;
         const by = groundY - bh;
         ctx.fillStyle = layer.color;
         ctx.fillRect(bx, by, bw - 4, bh);
 
-        // Lit windows
         ctx.fillStyle = `rgba(125, 249, 255, ${layer.winAlpha})`;
         const cols = 3;
         const rows = Math.floor(bh / 26);
@@ -145,13 +138,11 @@
       }
     });
 
-    // Sidewalk & road
     ctx.fillStyle = '#18182e';
     ctx.fillRect(0, groundY, W, H - groundY);
     ctx.fillStyle = '#00e5ff';
     ctx.fillRect(0, groundY, W, 3);
 
-    // Passing neon dashes on road
     ctx.fillStyle = 'rgba(255, 209, 102, 0.55)';
     const dashW = 48;
     const gap = 80;
@@ -169,7 +160,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Sun
     const sunX = W * 0.16;
     const sunY = H * 0.17;
     const sunR = Math.min(W, H) * 0.07;
@@ -182,14 +172,12 @@
     ctx.arc(sunX, sunY, sunR * 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Clouds
     for (let i = 0; i < 4; i++) {
       const cx = ((seeded(i + 10) * W + t * (14 + i * 4)) % (W + 160)) - 80;
       const cy = H * (0.13 + (i % 3) * 0.08);
       drawCloud(ctx, cx, cy, 0.8 + (i % 2) * 0.3, 0.82);
     }
 
-    // Distant rolling hills
     ctx.fillStyle = '#7ad17b';
     ctx.beginPath();
     ctx.moveTo(0, groundY);
@@ -200,7 +188,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Trees
     const treeCount = 7;
     const spacing = W / treeCount;
     for (let i = 0; i <= treeCount + 1; i++) {
@@ -218,7 +205,6 @@
       ctx.fill();
     }
 
-    // Meadow ground
     const gnd = ctx.createLinearGradient(0, groundY, 0, H);
     gnd.addColorStop(0, '#46b85a');
     gnd.addColorStop(1, '#267839');
@@ -234,7 +220,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Nebula glow
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const ng = ctx.createRadialGradient(W * 0.3, H * 0.35, 10, W * 0.3, H * 0.35, Math.min(W, H) * 0.55);
@@ -246,7 +231,6 @@
 
     drawStars(ctx, W, H, t, 85, groundY);
 
-    // Ringed planet
     const px = W * 0.78;
     const py = H * 0.24 + Math.sin(t * 0.7) * 6;
     const pr = Math.min(W, H) * 0.085;
@@ -268,7 +252,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Shooting star periodically
     const cycle = t % 4.5;
     if (cycle < 0.7) {
       const p = cycle / 0.7;
@@ -282,14 +265,12 @@
       ctx.stroke();
     }
 
-    // Lunar surface
     const gnd = ctx.createLinearGradient(0, groundY, 0, H);
     gnd.addColorStop(0, '#393857');
     gnd.addColorStop(1, '#1d1c33');
     ctx.fillStyle = gnd;
     ctx.fillRect(0, groundY, W, H - groundY);
 
-    // Craters
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     for (let i = 0; i < 5; i++) {
       const cx = W * (0.12 + i * 0.2);
@@ -309,7 +290,6 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Setting sun
     const sunY = groundY * 0.72;
     const sunR = Math.min(W, H) * 0.11;
     ctx.fillStyle = 'rgba(255, 228, 122, 0.92)';
@@ -317,7 +297,6 @@
     ctx.arc(W * 0.5, sunY, sunR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ocean horizon strip
     const seaTop = groundY * 0.82;
     const sea = ctx.createLinearGradient(0, seaTop, 0, groundY);
     sea.addColorStop(0, '#c44569');
@@ -325,7 +304,6 @@
     ctx.fillStyle = sea;
     ctx.fillRect(0, seaTop, W, groundY - seaTop);
 
-    // Shimmering water lines
     ctx.fillStyle = 'rgba(255, 230, 140, 0.45)';
     for (let i = 0; i < 6; i++) {
       const ry = seaTop + 8 + i * ((groundY - seaTop) / 6);
@@ -333,7 +311,6 @@
       ctx.fillRect(W * 0.5 - rw / 2, ry, Math.max(20, rw), 3);
     }
 
-    // Sandy beach
     const sand = ctx.createLinearGradient(0, groundY, 0, H);
     sand.addColorStop(0, '#e6b87d');
     sand.addColorStop(1, '#b57c45');
@@ -342,14 +319,12 @@
   }
 
   function drawStudio(ctx, W, H, t, groundY) {
-    // Cozy room wall
     const wall = ctx.createLinearGradient(0, 0, 0, groundY);
     wall.addColorStop(0, '#2a2438');
     wall.addColorStop(1, '#3b3355');
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, groundY);
 
-    // Window showing soft sky
     const winW = W * 0.24;
     const winH = H * 0.30;
     const winX = W * 0.10;
@@ -367,7 +342,6 @@
     ctx.lineTo(winX + winW, winY + winH / 2);
     ctx.stroke();
 
-    // Framed poster on wall
     const artX = W * 0.72;
     const artY = H * 0.16;
     ctx.fillStyle = '#fefae0';
@@ -380,7 +354,6 @@
     ctx.arc(artX + W * 0.065, artY + H * 0.09, Math.min(W, H) * 0.032, 0, Math.PI * 2);
     ctx.fill();
 
-    // Potted plant on right
     const px = W * 0.88;
     ctx.fillStyle = '#d97757';
     ctx.fillRect(px - 18, groundY - 36, 36, 36);
@@ -395,7 +368,6 @@
       ctx.restore();
     }
 
-    // Wooden floor
     const fl = ctx.createLinearGradient(0, groundY, 0, H);
     fl.addColorStop(0, '#8d5b4c');
     fl.addColorStop(1, '#54332a');
@@ -405,19 +377,20 @@
     ctx.fillRect(0, groundY, W, 4);
   }
 
-  function drawStage(ctx, W, H, t, groundY) {
+  function drawStage(ctx, W, H, t, groundY, energetic = false) {
     const bg = ctx.createLinearGradient(0, 0, 0, groundY);
     bg.addColorStop(0, '#090714');
     bg.addColorStop(1, '#1c1538');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Sweeping spotlights
+    const speed = energetic ? 2.1 : 0.9;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const beams = [
-      { ox: W * 0.2, tx: W * (0.45 + 0.12 * Math.sin(t * 0.9)), color: 'rgba(130, 110, 255, 0.22)' },
-      { ox: W * 0.8, tx: W * (0.55 - 0.12 * Math.cos(t * 0.8)), color: 'rgba(0, 229, 255, 0.18)' }
+      { ox: W * 0.2, tx: W * (0.45 + 0.15 * Math.sin(t * speed)), color: 'rgba(130, 110, 255, 0.25)' },
+      { ox: W * 0.8, tx: W * (0.55 - 0.15 * Math.cos(t * speed * 0.9)), color: 'rgba(0, 229, 255, 0.22)' },
+      ...(energetic ? [{ ox: W * 0.5, tx: W * (0.5 + 0.2 * Math.sin(t * 2.5)), color: 'rgba(255, 92, 138, 0.20)' }] : [])
     ];
     beams.forEach(b => {
       ctx.fillStyle = b.color;
@@ -430,12 +403,10 @@
     });
     ctx.restore();
 
-    // Side curtains
     ctx.fillStyle = '#5e1738';
     ctx.fillRect(0, 0, W * 0.06, groundY);
     ctx.fillRect(W * 0.94, 0, W * 0.06, groundY);
 
-    // Glossy stage floor
     const fl = ctx.createLinearGradient(0, groundY, 0, H);
     fl.addColorStop(0, '#2a204d');
     fl.addColorStop(1, '#0d0a1a');
@@ -452,20 +423,17 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Moody clouds
     for (let i = 0; i < 5; i++) {
       const cx = ((seeded(i + 2) * W + t * 18) % (W + 180)) - 90;
       drawCloud(ctx, cx, H * (0.1 + (i % 2) * 0.06), 1.1, 0.22);
     }
 
-    // Wet street
     const gnd = ctx.createLinearGradient(0, groundY, 0, H);
     gnd.addColorStop(0, '#1f2838');
     gnd.addColorStop(1, '#101622');
     ctx.fillStyle = gnd;
     ctx.fillRect(0, groundY, W, H - groundY);
 
-    // Puddle ripples
     ctx.strokeStyle = 'rgba(150, 210, 255, 0.35)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 6; i++) {
@@ -479,7 +447,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // Rain streaks
     ctx.strokeStyle = 'rgba(180, 220, 255, 0.45)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -492,8 +459,278 @@
     ctx.stroke();
   }
 
-  function drawEnvironment(ctx, envId, W, H, t, scrollOffset = 0) {
+  function drawCastle(ctx, W, H, t, groundY) {
+    const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, '#120826');
+    sky.addColorStop(0.6, '#2b134d');
+    sky.addColorStop(1, '#4c2069');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    drawStars(ctx, W, H, t, 50, groundY * 0.72);
+
+    // Full crescent/mystic moon
+    ctx.fillStyle = 'rgba(255, 240, 190, 0.9)';
+    ctx.beginPath();
+    ctx.arc(W * 0.18, H * 0.2, Math.min(W, H) * 0.075, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Castle silhouette
+    ctx.fillStyle = '#170c30';
+    const cx = W * 0.72;
+    ctx.fillRect(cx - 85, groundY - 120, 170, 120);
+    ctx.fillRect(cx - 105, groundY - 170, 44, 170);
+    ctx.fillRect(cx + 61, groundY - 170, 44, 170);
+    ctx.fillRect(cx - 28, groundY - 210, 56, 210);
+    // Pointed spires
+    [
+      [cx - 83, groundY - 170, 28, 48],
+      [cx + 83, groundY - 170, 28, 48],
+      [cx, groundY - 210, 36, 64]
+    ].forEach(([sx, sy, sw, sh]) => {
+      ctx.beginPath();
+      ctx.moveTo(sx - sw, sy);
+      ctx.lineTo(sx, sy - sh);
+      ctx.lineTo(sx + sw, sy);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Glowing castle windows
+    ctx.fillStyle = '#ffd166';
+    [
+      [cx - 88, groundY - 135],
+      [cx + 78, groundY - 135],
+      [cx - 6, groundY - 165],
+      [cx - 6, groundY - 115]
+    ].forEach(([wx, wy]) => {
+      ctx.fillRect(wx, wy, 12, 20);
+    });
+
+    // Floating magic lanterns
+    for (let i = 0; i < 10; i++) {
+      const lx = ((seeded(i + 41) * W + Math.sin(t + i) * 20) % W);
+      const ly = groundY - 40 - ((seeded(i + 81) * H * 0.45 + t * 18) % (H * 0.5));
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.7)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const gnd = ctx.createLinearGradient(0, groundY, 0, H);
+    gnd.addColorStop(0, '#291a47');
+    gnd.addColorStop(1, '#120a24');
+    ctx.fillStyle = gnd;
+    ctx.fillRect(0, groundY, W, H - groundY);
+  }
+
+  function drawSnow(ctx, W, H, t, groundY) {
+    const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+    sky.addColorStop(0, '#4f86c6');
+    sky.addColorStop(0.65, '#9ec5eb');
+    sky.addColorStop(1, '#dceefb');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Snowy mountain peaks
+    const mtn = [
+      [0, groundY, W * 0.25, H * 0.34, W * 0.55, groundY, '#6f8fb3'],
+      [W * 0.35, groundY, W * 0.65, H * 0.28, W * 0.95, groundY, '#5b7ca3'],
+      [W * 0.68, groundY, W * 0.9, H * 0.40, W * 1.1, groundY, '#7ea0c4']
+    ];
+    mtn.forEach(([x1, y1, px, py, x2, y2, col]) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(px, py);
+      ctx.lineTo(x2, y2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow cap
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - (px - x1) * 0.28, py + (y1 - py) * 0.28);
+      ctx.lineTo(px + (x2 - px) * 0.28, py + (y2 - py) * 0.28);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Snowy ground
+    const gnd = ctx.createLinearGradient(0, groundY, 0, H);
+    gnd.addColorStop(0, '#f1f7fd');
+    gnd.addColorStop(1, '#c5dcf0');
+    ctx.fillStyle = gnd;
+    ctx.fillRect(0, groundY, W, H - groundY);
+
+    // Falling snowflakes
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 45; i++) {
+      const sx = ((seeded(i + 5) * W + Math.sin(t * 1.5 + i) * 24) % W + W) % W;
+      const sy = ((seeded(i + 65) * H + t * (45 + (i % 4) * 18)) % H);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawSky(ctx, W, H, t, groundY, scrollOffset) {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#1e88e5');
+    sky.addColorStop(0.6, '#64b5f6');
+    sky.addColorStop(1, '#e1f5fe');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Bright sun
+    const sg = ctx.createRadialGradient(W * 0.8, H * 0.2, 8, W * 0.8, H * 0.2, Math.min(W, H) * 0.25);
+    sg.addColorStop(0, 'rgba(255, 249, 196, 0.95)');
+    sg.addColorStop(0.5, 'rgba(255, 235, 130, 0.35)');
+    sg.addColorStop(1, 'rgba(255, 235, 130, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(W * 0.8, H * 0.2, Math.min(W, H) * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rushing cloud layers
+    for (let i = 0; i < 8; i++) {
+      const speed = 35 + (i % 3) * 28;
+      const cx = (((seeded(i + 17) * W - (t * speed + scrollOffset * 0.6)) % (W + 220)) + W + 220) % (W + 220) - 110;
+      const cy = H * (0.18 + (i % 4) * 0.17);
+      drawCloud(ctx, cx, cy, 0.9 + (i % 3) * 0.35, 0.85);
+    }
+
+    // Soft cloud floor under character
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 9; i++) {
+      const bx = (i / 8) * W;
+      ctx.beginPath();
+      ctx.arc(bx, groundY + 45, 75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillRect(0, groundY + 45, W, H - groundY);
+  }
+
+  function drawCafe(ctx, W, H, t, groundY) {
+    const wall = ctx.createLinearGradient(0, 0, 0, groundY);
+    wall.addColorStop(0, '#4a2c2a');
+    wall.addColorStop(1, '#7a4939');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, groundY);
+
+    // Warm hanging string lights
+    ctx.strokeStyle = '#2d1a18';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.08);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.16, W, H * 0.08);
+    ctx.stroke();
+
+    for (let i = 1; i <= 9; i++) {
+      const f = i / 10;
+      const lx = W * f;
+      const ly = H * 0.08 + Math.sin(f * Math.PI) * (H * 0.06);
+      const glow = 0.7 + 0.3 * Math.sin(t * 3 + i);
+      ctx.fillStyle = `rgba(255, 224, 130, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly + 6, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Chalkboard menu on back wall
+    ctx.fillStyle = '#1b3a2f';
+    ctx.fillRect(W * 0.12, H * 0.2, W * 0.24, H * 0.24);
+    ctx.strokeStyle = '#c9a66b';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(W * 0.12, H * 0.2, W * 0.24, H * 0.24);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(W * 0.15, H * 0.25, W * 0.14, 4);
+    ctx.fillRect(W * 0.15, H * 0.29, W * 0.18, 4);
+    ctx.fillRect(W * 0.15, H * 0.33, W * 0.11, 4);
+
+    // Cafe counter on right with steaming coffee cup
+    const cntX = W * 0.73;
+    ctx.fillStyle = '#5c382c';
+    ctx.fillRect(cntX, groundY - 56, W * 0.22, 56);
+    ctx.fillStyle = '#d4a373';
+    ctx.fillRect(cntX - 6, groundY - 62, W * 0.23, 10);
+
+    // Coffee mug + steam
+    const mx = cntX + 46;
+    const my = groundY - 62;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(mx - 10, my - 18, 20, 18);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 2;
+    const steamOff = (t * 20) % 16;
+    ctx.beginPath();
+    ctx.moveTo(mx - 3, my - 22 - steamOff);
+    ctx.quadraticCurveTo(mx + 4, my - 30 - steamOff, mx - 2, my - 38 - steamOff);
+    ctx.stroke();
+
+    const fl = ctx.createLinearGradient(0, groundY, 0, H);
+    fl.addColorStop(0, '#9c6644');
+    fl.addColorStop(1, '#582f0e');
+    ctx.fillStyle = fl;
+    ctx.fillRect(0, groundY, W, H - groundY);
+  }
+
+  function applySituationMood(ctx, W, H, t, groundY, situation) {
+    if (!situation) return;
+    const { action, emotion } = situation;
+
+    if (action === 'celebrate' || action === 'dance' || emotion === 'excited') {
+      // Subtle celebratory sky pulse & sparkle bursts
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 2; i++) {
+        const bx = W * (0.22 + i * 0.56);
+        const by = H * (0.22 + 0.08 * Math.sin(t * 2 + i));
+        const r = Math.min(W, H) * (0.12 + 0.04 * Math.sin(t * 5 + i));
+        const g = ctx.createRadialGradient(bx, by, 2, bx, by, r);
+        g.addColorStop(0, i === 0 ? 'rgba(255, 209, 102, 0.22)' : 'rgba(0, 229, 255, 0.20)');
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (action === 'magic') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 8; i++) {
+        const wx = ((seeded(i + 19) * W + Math.sin(t * 1.4 + i) * 35) % W + W) % W;
+        const wy = groundY * (0.25 + 0.5 * seeded(i + 37)) + Math.cos(t * 2 + i) * 14;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(180, 130, 255, 0.45)' : 'rgba(255, 215, 100, 0.45)';
+        ctx.beginPath();
+        ctx.arc(wx, wy, 4 + Math.sin(t * 4 + i) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (action === 'sad' || emotion === 'sad') {
+      ctx.fillStyle = 'rgba(15, 25, 48, 0.24)';
+      ctx.fillRect(0, 0, W, H);
+    } else if (action === 'sleep') {
+      ctx.fillStyle = 'rgba(8, 10, 28, 0.30)';
+      ctx.fillRect(0, 0, W, H);
+    } else if (action === 'think') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(W * 0.5, groundY * 0.65, 10, W * 0.5, groundY * 0.65, Math.min(W, H) * 0.45);
+      g.addColorStop(0, 'rgba(255, 225, 130, 0.14)');
+      g.addColorStop(1, 'rgba(255, 225, 130, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+
+  function drawEnvironment(ctx, envId, W, H, t, scrollOffset = 0, situation = null) {
     const groundY = Math.round(H * 0.77);
+    const energetic = situation && (situation.action === 'celebrate' || situation.action === 'dance' || situation.emotion === 'excited');
+
     switch (envId) {
       case 'city':
         drawCity(ctx, W, H, t, groundY, scrollOffset);
@@ -511,16 +748,30 @@
         drawStudio(ctx, W, H, t, groundY);
         break;
       case 'stage':
-        drawStage(ctx, W, H, t, groundY);
+        drawStage(ctx, W, H, t, groundY, energetic);
         break;
       case 'rain':
         drawRain(ctx, W, H, t, groundY);
+        break;
+      case 'castle':
+        drawCastle(ctx, W, H, t, groundY);
+        break;
+      case 'snow':
+        drawSnow(ctx, W, H, t, groundY);
+        break;
+      case 'sky':
+        drawSky(ctx, W, H, t, groundY, scrollOffset);
+        break;
+      case 'cafe':
+        drawCafe(ctx, W, H, t, groundY);
         break;
       case 'aurora':
       default:
         drawAurora(ctx, W, H, t, groundY);
         break;
     }
+
+    applySituationMood(ctx, W, H, t, groundY, situation);
     return groundY;
   }
 
