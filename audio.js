@@ -4,6 +4,23 @@
   const SAMPLE_RATE = 22050;
   const ENV_FPS = 30;
 
+  const NEURAL_VOICES = [
+    { id: 'auto', label: 'Auto (Match Character)' },
+    { id: 'en-US-AndrewNeural', label: 'Andrew (Warm Male US)' },
+    { id: 'en-US-AriaNeural', label: 'Aria (Expressive Female US)' },
+    { id: 'en-US-JennyNeural', label: 'Jenny (Friendly Female US)' },
+    { id: 'en-US-GuyNeural', label: 'Guy (Clear Male US)' },
+    { id: 'en-US-BrianNeural', label: 'Brian (Narrator Male US)' },
+    { id: 'en-US-AnaNeural', label: 'Ana (Bright Youth US)' },
+    { id: 'en-GB-RyanNeural', label: 'Ryan (British Male UK)' },
+    { id: 'en-GB-SoniaNeural', label: 'Sonia (British Female UK)' },
+    { id: 'en-AU-NatashaNeural', label: 'Natasha (Australian Female)' },
+    { id: 'en-US-ChristopherNeural', label: 'Christopher (Deep Male US)' }
+  ];
+
+  const FEMALE_NAMES = /^(maya|nova|emma|alice|sara|sarah|sofia|sophia|luna|lily|anna|aria|jenny|chloe|zoe|mia|ella|elena)$/i;
+  const MALE_NAMES = /^(alex|leo|sam|max|merlin|astro|andrew|guy|ryan|brian|david|john|liam|noah|ethan)$/i;
+
   let actx = null;
   let masterGain = null;
   let musicGain = null;
@@ -13,9 +30,10 @@
   let timerId = 0;
   let stepIndex = 0;
   let activeSpeechSources = [];
-  const speechCache = new Map();
+  const retroCache = new Map();
+  const neuralCache = new Map();
 
-  const VOICE_PROFILES = {
+  const RETRO_PROFILES = {
     hero: { pitch: 62, speed: 74, throat: 128, mouth: 128 },
     robot: { pitch: 76, speed: 68, throat: 190, mouth: 190 },
     wizard: { pitch: 90, speed: 66, throat: 145, mouth: 112 },
@@ -32,16 +50,16 @@
       if (!AudioCtx) return null;
       actx = new AudioCtx();
       masterGain = actx.createGain();
-      masterGain.gain.value = 0.85;
+      masterGain.gain.value = 0.88;
 
       musicGain = actx.createGain();
-      musicGain.gain.value = 0.24;
+      musicGain.gain.value = 0.22;
 
       sfxGain = actx.createGain();
       sfxGain.gain.value = 0.45;
 
       speechGain = actx.createGain();
-      speechGain.gain.value = 1.0;
+      speechGain.gain.value = 1.05;
 
       musicGain.connect(masterGain);
       sfxGain.connect(masterGain);
@@ -59,18 +77,40 @@
     return actx;
   }
 
-  function sanitizeForSam(text) {
-    return String(text || '')
-      .replace(/[’‘]/g, "'")
-      .replace(/[“”]/g, '"')
-      .replace(/[^\x20-\x7E]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 220);
+  function resolveVoiceId(charType = 'hero', charName = '', slotIndex = 0, explicitVoice = 'auto') {
+    if (explicitVoice && explicitVoice !== 'auto') return explicitVoice;
+    const nm = (charName || '').trim();
+    if (FEMALE_NAMES.test(nm)) {
+      return slotIndex === 1 ? 'en-US-JennyNeural' : 'en-US-AriaNeural';
+    }
+    if (MALE_NAMES.test(nm)) {
+      if (charType === 'wizard') return 'en-GB-RyanNeural';
+      if (charType === 'astronaut') return 'en-US-BrianNeural';
+      return slotIndex === 1 ? 'en-US-GuyNeural' : 'en-US-AndrewNeural';
+    }
+    switch (charType) {
+      case 'wizard':
+        return 'en-GB-RyanNeural';
+      case 'cat':
+        return 'en-US-AnaNeural';
+      case 'alien':
+        return 'en-AU-NatashaNeural';
+      case 'robot':
+        return slotIndex === 1 ? 'en-US-AriaNeural' : 'en-US-ChristopherNeural';
+      case 'astronaut':
+        return 'en-US-BrianNeural';
+      case 'chef':
+        return 'en-US-JennyNeural';
+      case 'ninja':
+        return 'en-US-EricNeural';
+      case 'hero':
+      default:
+        return slotIndex === 1 ? 'en-US-AriaNeural' : 'en-US-AndrewNeural';
+    }
   }
 
-  function buildEnvelope(pcm) {
-    const step = Math.floor(SAMPLE_RATE / ENV_FPS);
+  function buildEnvelope(pcm, sampleRate) {
+    const step = Math.max(1, Math.floor(sampleRate / ENV_FPS));
     const len = Math.max(1, Math.ceil(pcm.length / step));
     const env = new Float32Array(len);
     for (let i = 0; i < len; i++) {
@@ -81,19 +121,66 @@
         sum += Math.abs(pcm[j]);
       }
       const avg = end > start ? sum / (end - start) : 0;
-      env[i] = Math.min(1, avg * 3.8);
+      env[i] = Math.min(1, avg * 4.2);
     }
     return env;
   }
 
-  function prepareSpeech(text, charType = 'hero', slotIndex = 0) {
+  async function prepareNeuralSpeech(text, voiceId) {
+    const clean = String(text || '').trim().slice(0, 400);
+    if (!clean) return null;
+    if (global.location && global.location.protocol === 'file:') return null;
+
+    const key = `${clean}|${voiceId}`;
+    if (neuralCache.has(key)) return neuralCache.get(key);
+
+    const ctx = ensureContext();
+    if (!ctx) return null;
+
+    try {
+      const url = `/api/tts?text=${encodeURIComponent(clean)}&voice=${encodeURIComponent(voiceId)}`;
+      const resp = await fetch(url);
+      if (!resp.ok) return null;
+      const arr = await resp.arrayBuffer();
+      const audioBuffer = await ctx.decodeAudioData(arr);
+      const chan = audioBuffer.getChannelData(0);
+      const result = {
+        audioBuffer,
+        pcm: null,
+        duration: audioBuffer.duration,
+        envelope: buildEnvelope(chan, audioBuffer.sampleRate),
+        mode: 'neural'
+      };
+      neuralCache.set(key, result);
+      return result;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getCachedNeuralSpeech(text, voiceId) {
+    const clean = String(text || '').trim().slice(0, 400);
+    return neuralCache.get(`${clean}|${voiceId}`) || null;
+  }
+
+  function sanitizeForSam(text) {
+    return String(text || '')
+      .replace(/[’‘]/g, "'")
+      .replace(/[“”]/g, '"')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 220);
+  }
+
+  function prepareRetroSpeech(text, charType = 'hero', slotIndex = 0) {
     const clean = sanitizeForSam(text);
     if (!clean || typeof global.SamJs !== 'function') return null;
 
     const key = `${clean}|${charType}|${slotIndex}`;
-    if (speechCache.has(key)) return speechCache.get(key);
+    if (retroCache.has(key)) return retroCache.get(key);
 
-    const base = VOICE_PROFILES[charType] || VOICE_PROFILES.hero;
+    const base = RETRO_PROFILES[charType] || RETRO_PROFILES.hero;
     const pitchShift = slotIndex === 1 ? (base.pitch > 60 ? -12 : 10) : 0;
     const opts = {
       pitch: Math.max(25, Math.min(140, base.pitch + pitchShift)),
@@ -107,7 +194,6 @@
       const pcm = sam.buf32(clean);
       if (!pcm || !pcm.length) return null;
 
-      // Normalize softly so volume is consistent across characters
       let peak = 0;
       for (let i = 0; i < pcm.length; i++) {
         const a = Math.abs(pcm[i]);
@@ -123,10 +209,11 @@
       const result = {
         pcm,
         duration: pcm.length / SAMPLE_RATE,
-        envelope: buildEnvelope(pcm),
-        audioBuffer: null
+        envelope: buildEnvelope(pcm, SAMPLE_RATE),
+        audioBuffer: null,
+        mode: 'retro'
       };
-      speechCache.set(key, result);
+      retroCache.set(key, result);
       return result;
     } catch (_) {
       return null;
@@ -143,15 +230,16 @@
   }
 
   function playPreparedSpeech(prepared, delaySec = 0) {
-    if (!prepared || !prepared.pcm) return;
+    if (!prepared) return;
     const ctx = ensureContext();
     if (!ctx) return;
 
-    if (!prepared.audioBuffer) {
+    if (!prepared.audioBuffer && prepared.pcm) {
       const buf = ctx.createBuffer(1, prepared.pcm.length, SAMPLE_RATE);
       buf.getChannelData(0).set(prepared.pcm);
       prepared.audioBuffer = buf;
     }
+    if (!prepared.audioBuffer) return;
 
     const src = ctx.createBufferSource();
     src.buffer = prepared.audioBuffer;
@@ -161,11 +249,10 @@
     src.start(startAt);
     activeSpeechSources.push(src);
 
-    // Gentle music ducking while speaking
     if (musicGain) {
       musicGain.gain.cancelScheduledValues(startAt);
-      musicGain.gain.setTargetAtTime(0.11, startAt, 0.05);
-      musicGain.gain.setTargetAtTime(0.24, startAt + prepared.duration, 0.12);
+      musicGain.gain.setTargetAtTime(0.09, startAt, 0.05);
+      musicGain.gain.setTargetAtTime(0.22, startAt + prepared.duration, 0.14);
     }
 
     src.onended = () => {
@@ -173,27 +260,35 @@
     };
   }
 
-  function speakBrowserTTS(text, charType = 'hero', slotIndex = 0) {
+  function pickNaturalBrowserVoice(voices, wantsFemale) {
+    const en = voices.filter(v => /^en/i.test(v.lang));
+    if (!en.length) return null;
+    const scored = en.map(v => {
+      let score = 0;
+      const n = v.name || '';
+      if (/natural|neural|online/i.test(n)) score += 30;
+      if (/google/i.test(n)) score += 20;
+      if (/samantha|daniel|karen|moira|aria|andrew|jenny|guy|ryan|sonia/i.test(n)) score += 15;
+      const isFemale = /aria|jenny|sonia|natasha|ana|zira|samantha|karen|victoria|female/i.test(n);
+      const isMale = /andrew|guy|ryan|brian|david|mark|daniel|george|male/i.test(n);
+      if (wantsFemale && isFemale) score += 25;
+      if (!wantsFemale && isMale) score += 25;
+      return { v, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored[0].v;
+  }
+
+  function speakBrowserTTS(text, charType = 'hero', charName = '', slotIndex = 0) {
     if (!global.speechSynthesis || !text) return;
     const utter = new SpeechSynthesisUtterance(text);
     const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
-    const enVoices = voices.filter(v => /^en/i.test(v.lang));
-    if (enVoices.length > 0) {
-      const pick = slotIndex === 1 && enVoices.length > 1 ? enVoices[1] : enVoices[0];
-      utter.voice = pick;
-    }
-    const pitchMap = {
-      hero: slotIndex === 1 ? 1.12 : 1.0,
-      robot: 0.78,
-      wizard: 0.72,
-      astronaut: 0.95,
-      cat: 1.32,
-      ninja: 0.92,
-      alien: 1.28,
-      chef: 1.05
-    };
-    utter.pitch = pitchMap[charType] || 1.0;
-    utter.rate = charType === 'wizard' ? 0.94 : 1.04;
+    const nm = (charName || '').trim();
+    const wantsFemale = FEMALE_NAMES.test(nm) || (!MALE_NAMES.test(nm) && (slotIndex === 1 || charType === 'cat' || charType === 'alien' || charType === 'chef'));
+    const chosen = pickNaturalBrowserVoice(voices, wantsFemale);
+    if (chosen) utter.voice = chosen;
+    utter.pitch = charType === 'cat' ? 1.18 : charType === 'wizard' ? 0.88 : 1.0;
+    utter.rate = 1.0;
     global.speechSynthesis.speak(utter);
   }
 
@@ -209,7 +304,7 @@
     }
     if (actx && musicGain) {
       musicGain.gain.cancelScheduledValues(actx.currentTime);
-      musicGain.gain.setTargetAtTime(0.24, actx.currentTime, 0.05);
+      musicGain.gain.setTargetAtTime(0.22, actx.currentTime, 0.05);
     }
   }
 
@@ -382,8 +477,12 @@
   }
 
   global.StudioAudio = {
+    NEURAL_VOICES,
     ensureContext,
-    prepareSpeech,
+    resolveVoiceId,
+    prepareNeuralSpeech,
+    getCachedNeuralSpeech,
+    prepareRetroSpeech,
     getMouthLevelAt,
     playPreparedSpeech,
     speakBrowserTTS,

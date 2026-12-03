@@ -408,7 +408,8 @@
           color: c1Profile.color,
           action: c1Action,
           emotion: c1Emotion,
-          text: c1Text
+          text: c1Text,
+          voice: 'auto'
         },
         c2: {
           enabled: c2Enabled,
@@ -417,7 +418,8 @@
           color: c2Profile.color,
           action: c2Action,
           emotion: c2Emotion,
-          text: c2Text
+          text: c2Text,
+          voice: 'auto'
         },
         manual: false
       };
