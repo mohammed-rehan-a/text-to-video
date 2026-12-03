@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Character Story Studio — Text to Animated Video</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Character Story Studio</h1>
+        <p class="sub">Turn any script or story into animated characters, scenes, music, and exportable video.</p>
+      </div>
+      <div class="topbar-actions">
+        <select id="presetSelect" aria-label="Load a story preset" style="width:auto;min-width:200px">
+          <option value="">Load Story Preset...</option>
+          <option value="welcome">Welcome Adventure (Multi-character)</option>
+          <option value="dialogue">Alex &amp; Nova: Coffee Shop Chat</option>
+          <option value="space">Astro's Space Mission</option>
+          <option value="wizard">Wizard's Forest Spell</option>
+          <option value="founder">Indie Hacker Launch Day</option>
+        </select>
+        <button id="themeToggle" class="alt sm" type="button" title="Toggle light/dark mode">Theme</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT PANEL: SCRIPT & SCENE DIRECTOR -->
+      <div class="card">
+        <div class="section-title">
+          <span>1. Story Script</span>
+          <span class="badge" id="sceneCountBadge">5 scenes</span>
+        </div>
+        <label for="txt">Write one scene per line (supports "Name: dialogue" and action words like wave, walk, run, jump, dance, code, magic, celebrate, sleep, fly)</label>
+        <textarea id="txt">Alex: Welcome to our animated world!
+Nova the robot waves hello in the futuristic city
+Alex &amp; Nova dance together under the aurora
+A clever wizard casts a glowing spell in the forest
+They jump and celebrate with confetti at sunset!</textarea>
+
+        <div class="row-3">
+          <div>
+            <label for="ratio">Video Format</label>
+            <select id="ratio">
+              <option value="16:9">Landscape 16:9</option>
+              <option value="9:16">Vertical 9:16</option>
+              <option value="1:1">Square 1:1</option>
+            </select>
+          </div>
+          <div>
+            <label for="textMode">Text Display</label>
+            <select id="textMode">
+              <option value="bubble+sub" selected>Speech Bubble + Subtitles</option>
+              <option value="bubble">Speech Bubble Only</option>
+              <option value="kinetic">Kinetic Title + Character</option>
+              <option value="sub">Cinema Subtitles Only</option>
+              <option value="none">Pure Character (No Text)</option>
+            </select>
+          </div>
+          <div>
+            <label for="transition">Transition</label>
+            <select id="transition">
+              <option value="fade" selected>Crossfade</option>
+              <option value="slide">Slide</option>
+              <option value="zoom">Zoom</option>
+              <option value="cut">Hard Cut</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row-3">
+          <div>
+            <label for="font">Caption Font</label>
+            <select id="font">
+              <option value="system-ui, -apple-system, Arial, sans-serif" selected>Modern Sans</option>
+              <option value="Georgia, serif">Storybook Serif</option>
+              <option value="'Courier New', monospace">Tech Mono</option>
+            </select>
+          </div>
+          <div>
+            <label for="musicStyle">Soundtrack (Exported)</label>
+            <select id="musicStyle">
+              <option value="upbeat" selected>Upbeat Pop Synth</option>
+              <option value="lofi">Chill Lo-Fi</option>
+              <option value="space">Cosmic Ambient</option>
+              <option value="chiptune">Playful Chiptune</option>
+              <option value="none">No Music</option>
+            </select>
+          </div>
+          <div>
+            <label for="fps">Export Quality</label>
+            <select id="fps">
+              <option value="30" selected>30 FPS (Fast)</option>
+              <option value="60">60 FPS (Smooth)</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="dur">Default seconds per scene: <b id="durv">3.5</b>s</label>
+        <input type="range" id="dur" min="1.5" max="8" step="0.5" value="3.5">
+
+        <div class="toggles">
+          <label class="check"><input type="checkbox" id="sfxEnabled" checked> Sound Effects (in export)</label>
+          <label class="check"><input type="checkbox" id="ttsEnabled"> Live Voiceover (browser TTS preview)</label>
+          <label class="check"><input type="checkbox" id="autoDirect" checked> Auto-direct characters from text</label>
+        </div>
+
+        <!-- SCENE DIRECTOR / STORYBOARD -->
+        <div class="storyboard-wrap">
+          <div class="section-title">
+            <span>2. Scene Character Director</span>
+            <button id="reparseBtn" class="alt sm" type="button" title="Re-detect characters &amp; actions from script">Re-Detect from Text</button>
+          </div>
+          <div id="sceneTabs" class="scene-tabs"></div>
+
+          <div id="inspector" class="inspector">
+            <div class="inspector-header">
+              <strong id="inspTitle">Scene 1</strong>
+              <span class="hint" id="inspSpeakerHint"></span>
+            </div>
+
+            <div class="row-2">
+              <div>
+                <label for="scEnv">Environment / Backdrop</label>
+                <select id="scEnv"></select>
+              </div>
+              <div>
+                <label for="scDur">Scene Duration (s)</label>
+                <select id="scDur">
+                  <option value="0">Use Global Default</option>
+                  <option value="2">2.0s</option>
+                  <option value="2.5">2.5s</option>
+                  <option value="3">3.0s</option>
+                  <option value="3.5">3.5s</option>
+                  <option value="4">4.0s</option>
+                  <option value="5">5.0s</option>
+                  <option value="6">6.0s</option>
+                  <option value="8">8.0s</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sub-box">
+              <div class="sub-box-title">
+                <span>Lead Character</span>
+              </div>
+              <div class="row-2">
+                <div>
+                  <label for="c1Type">Character</label>
+                  <select id="c1Type"></select>
+                </div>
+                <div>
+                  <label for="c1Color">Outfit / Accent Color</label>
+                  <input type="color" id="c1Color" value="#6c4cff">
+                </div>
+              </div>
+              <div class="row-2">
+                <div>
+                  <label for="c1Action">Animation / Action</label>
+                  <select id="c1Action"></select>
+                </div>
+                <div>
+                  <label for="c1Emotion">Expression</label>
+                  <select id="c1Emotion"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="sub-box">
+              <div class="sub-box-title">
+                <span>Second Character (Optional)</span>
+                <label class="check" style="text-transform:none;letter-spacing:0;font-weight:600">
+                  <input type="checkbox" id="c2Enabled"> Enable
+                </label>
+              </div>
+              <div id="c2Controls">
+                <div class="row-2">
+                  <div>
+                    <label for="c2Type">Character</label>
+                    <select id="c2Type"></select>
+                  </div>
+                  <div>
+                    <label for="c2Color">Outfit / Accent Color</label>
+                    <input type="color" id="c2Color" value="#00c2ff">
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div>
+                    <label for="c2Action">Animation / Action</label>
+                    <select id="c2Action"></select>
+                  </div>
+                  <div>
+                    <label for="c2Emotion">Expression</label>
+                    <select id="c2Emotion"></select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: LIVE STAGE, TIMELINE & EXPORT -->
+      <div class="card stage-card">
+        <div class="section-title">
+          <span>3. Live Preview &amp; Export</span>
+          <span class="badge" id="resolutionBadge">1280×720</span>
+        </div>
+
+        <div id="stage">
+          <canvas id="cv"></canvas>
+        </div>
+
+        <div class="player-controls">
+          <div class="timeline-row">
+            <div class="timeline-track" id="timelineTrack" title="Click or drag to scrub">
+              <div class="timeline-fill" id="timelineFill"></div>
+              <div class="timeline-ticks" id="timelineTicks"></div>
+            </div>
+            <div class="timecode" id="timecode">00:00.0 / 00:17.5</div>
+          </div>
+
+          <div class="transport">
+            <div class="transport-left">
+              <button id="play" type="button">▶ Play</button>
+              <button id="prevScene" class="alt sm" type="button" title="Previous scene">⏮</button>
+              <button id="nextScene" class="alt sm" type="button" title="Next scene">⏭</button>
+              <button id="restartBtn" class="alt sm" type="button" title="Restart from beginning">↺</button>
+            </div>
+            <div class="transport-right">
+              <button id="snapBtn" class="alt sm" type="button" title="Save current frame as PNG">📷 Frame</button>
+              <button id="rec" type="button">⏺ Export Video</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="progress-bar" id="exportProgress">
+          <div class="progress-bar-fill" id="exportProgressFill"></div>
+        </div>
+        <div id="status"></div>
+
+        <div id="out" style="display:none">
+          <div class="section-title" style="margin-bottom:6px">
+            <span>Exported Video</span>
+            <span class="badge" id="exportMetaBadge">Ready</span>
+          </div>
+          <video id="vid" controls playsinline></video>
+          <div class="btns">
+            <a id="dl" download="character-story.webm"><button type="button">⬇ Download Video</button></a>
+          </div>
+          <p class="hint">Tip: If your browser blocks direct download, right-click the video → Save video as.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="parser.js" defer></script>
+  <script src="environments.js" defer></script>
+  <script src="characters.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
