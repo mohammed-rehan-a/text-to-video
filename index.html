@@ -17,7 +17,10 @@
         <select id="presetSelect" aria-label="Load a story preset" style="width:auto;min-width:200px">
           <option value="">Load Story Preset...</option>
           <option value="welcome">Welcome Adventure (Multi-character)</option>
-          <option value="dialogue">Alex &amp; Nova: Coffee Shop Chat</option>
+          <option value="animals">Animal Friends Adventure</option>
+          <option value="hindi_story">Hindi Story (हिन्दी कहानी)</option>
+          <option value="kannada_story">Kannada Story (ಕನ್ನಡ ಕಥೆ)</option>
+          <option value="dialogue">Maya &amp; Leo: Startup Chat</option>
           <option value="space">Astro's Space Mission</option>
           <option value="wizard">Wizard's Forest Spell</option>
           <option value="founder">Indie Hacker Launch Day</option>
@@ -99,13 +102,28 @@ They jump and celebrate with confetti at sunset!</textarea>
           </div>
         </div>
 
-        <div class="row-2">
+        <div class="row-3">
+          <div>
+            <label for="videoLang">Video Language</label>
+            <select id="videoLang">
+              <option value="auto" selected>Auto-Detect from Script</option>
+              <option value="en">English</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="kn">Kannada (ಕನ್ನಡ)</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+              <option value="te">Telugu (తెలుగు)</option>
+              <option value="es">Spanish (Español)</option>
+              <option value="fr">French (Français)</option>
+              <option value="ar">Arabic (العربية)</option>
+              <option value="ja">Japanese (日本語)</option>
+            </select>
+          </div>
           <div>
             <label for="font">Caption Font</label>
             <select id="font">
-              <option value="system-ui, -apple-system, Arial, sans-serif" selected>Modern Sans</option>
-              <option value="Georgia, serif">Storybook Serif</option>
-              <option value="'Courier New', monospace">Tech Mono</option>
+              <option value="'Nirmala UI', 'Noto Sans Kannada', 'Noto Sans Devanagari', system-ui, -apple-system, Arial, sans-serif" selected>Modern Sans (Multilingual)</option>
+              <option value="Georgia, 'Nirmala UI', serif">Storybook Serif</option>
+              <option value="'Courier New', 'Nirmala UI', monospace">Tech Mono</option>
             </select>
           </div>
           <div>
@@ -115,6 +133,8 @@ They jump and celebrate with confetti at sunset!</textarea>
         </div>
 
         <div class="toggles">
+          <label class="check"><input type="checkbox" id="aiBgEnabled" checked> AI Real Backgrounds</label>
+          <label class="check"><input type="checkbox" id="autoTranslate" checked> Auto-translate to selected language</label>
           <label class="check"><input type="checkbox" id="fitSpeech" checked> Auto-fit scene length to speech</label>
           <label class="check"><input type="checkbox" id="sfxEnabled" checked> Sound Effects (in export)</label>
           <label class="check"><input type="checkbox" id="autoDirect" checked> Auto-direct characters from text</label>

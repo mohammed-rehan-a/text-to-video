@@ -727,9 +727,149 @@
     }
   }
 
+  const aiImageCache = new Map();
+  const aiPending = new Map();
+
+  function hashPrompt(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h >>> 0) % 100000;
+  }
+
+  function aiCacheKey(prompt, W, H) {
+    const rw = W >= H ? 960 : 540;
+    const rh = W >= H ? 540 : (W === H ? 640 : 960);
+    return `${prompt}|${rw}x${rh}`;
+  }
+
+  function preloadAIImage(prompt, W, H) {
+    if (!prompt) return Promise.resolve(null);
+    if (global.location && global.location.protocol === 'file:') return Promise.resolve(null);
+
+    const rw = W >= H ? (W === H ? 720 : 960) : 540;
+    const rh = W >= H ? (W === H ? 720 : 540) : 960;
+    const key = aiCacheKey(prompt, W, H);
+    if (aiImageCache.has(key)) return Promise.resolve(aiImageCache.get(key));
+    if (aiPending.has(key)) return aiPending.get(key);
+
+    const seed = hashPrompt(prompt);
+    const url = `/api/bg?prompt=${encodeURIComponent(prompt)}&w=${rw}&h=${rh}&seed=${seed}`;
+
+    const p = new Promise(resolve => {
+      const img = new Image();
+      const timeout = setTimeout(() => {
+        aiPending.delete(key);
+        resolve(null);
+      }, 26000);
+      img.onload = () => {
+        clearTimeout(timeout);
+        aiImageCache.set(key, img);
+        aiPending.delete(key);
+        resolve(img);
+      };
+      img.onerror = () => {
+        clearTimeout(timeout);
+        aiPending.delete(key);
+        resolve(null);
+      };
+      img.src = url;
+    });
+
+    aiPending.set(key, p);
+    return p;
+  }
+
+  function getCachedAIImage(prompt, W, H) {
+    if (!prompt) return null;
+    return aiImageCache.get(aiCacheKey(prompt, W, H)) || null;
+  }
+
+  function drawAIBackground(ctx, img, envId, W, H, t, lt, groundY) {
+    // Cover-fit with subtle Ken Burns cinematic motion
+    const zoom = 1.02 + Math.min(0.08, lt * 0.014);
+    const panX = Math.sin(lt * 0.35) * (W * 0.015);
+    const baseScale = Math.max(W / img.width, H / img.height) * zoom;
+    const dw = img.width * baseScale;
+    const dh = img.height * baseScale;
+    const dx = (W - dw) / 2 + panX;
+    const dy = (H - dh) / 2;
+
+    ctx.drawImage(img, dx, dy, dw, dh);
+
+    // Subtle ground-anchor atmospheric gradient so characters sit naturally in foreground
+    const gnd = ctx.createLinearGradient(0, groundY * 0.85, 0, H);
+    gnd.addColorStop(0, 'rgba(8, 10, 20, 0)');
+    gnd.addColorStop(0.55, 'rgba(8, 10, 20, 0.25)');
+    gnd.addColorStop(1, 'rgba(8, 10, 20, 0.52)');
+    ctx.fillStyle = gnd;
+    ctx.fillRect(0, groundY * 0.85, W, H - groundY * 0.85);
+
+    // Live animated atmospheric particles over the AI backdrop
+    if (envId === 'rain') {
+      ctx.strokeStyle = 'rgba(195, 228, 255, 0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 65; i++) {
+        const rx = ((seeded(i + 77) * W - t * 90) % W + W) % W;
+        const ry = ((seeded(i + 99) * H + t * 520) % H);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 7, ry + 20);
+      }
+      ctx.stroke();
+    } else if (envId === 'snow') {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (let i = 0; i < 40; i++) {
+        const sx = ((seeded(i + 5) * W + Math.sin(t * 1.5 + i) * 24) % W + W) % W;
+        const sy = ((seeded(i + 65) * H + t * (45 + (i % 4) * 18)) % H);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (envId === 'aurora' || envId === 'forest' || envId === 'castle') {
+      for (let i = 0; i < 14; i++) {
+        const fx = ((seeded(i + 9) * W + t * (12 + (i % 4) * 5)) % (W + 40)) - 20;
+        const fy = groundY - 20 - seeded(i + 50) * (H * 0.35) + Math.sin(t * 2 + i) * 10;
+        const a = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(t * 3 + i * 2));
+        ctx.fillStyle = envId === 'forest' ? `rgba(255, 248, 170, ${a.toFixed(2)})` : `rgba(140, 255, 220, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (envId === 'stage') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const beams = [
+        { ox: W * 0.2, tx: W * (0.45 + 0.15 * Math.sin(t * 1.8)), color: 'rgba(130, 110, 255, 0.22)' },
+        { ox: W * 0.8, tx: W * (0.55 - 0.15 * Math.cos(t * 1.5)), color: 'rgba(0, 229, 255, 0.18)' }
+      ];
+      beams.forEach(b => {
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.moveTo(b.ox, 0);
+        ctx.lineTo(b.tx - W * 0.14, groundY + 40);
+        ctx.lineTo(b.tx + W * 0.14, groundY + 40);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
+
   function drawEnvironment(ctx, envId, W, H, t, scrollOffset = 0, situation = null) {
     const groundY = Math.round(H * 0.77);
     const energetic = situation && (situation.action === 'celebrate' || situation.action === 'dance' || situation.emotion === 'excited');
+
+    if (situation && situation.aiPrompt) {
+      const aiImg = getCachedAIImage(situation.aiPrompt, W, H);
+      if (aiImg) {
+        drawAIBackground(ctx, aiImg, envId, W, H, t, situation.lt || 0, groundY);
+        applySituationMood(ctx, W, H, t, groundY, situation);
+        return groundY;
+      }
+    }
 
     switch (envId) {
       case 'city':
@@ -776,6 +916,8 @@
   }
 
   global.SceneEnvironments = {
-    drawEnvironment
+    drawEnvironment,
+    preloadAIImage,
+    getCachedAIImage
   };
 })(window);

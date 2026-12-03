@@ -1,6 +1,7 @@
 const { MsEdgeTTS, OUTPUT_FORMAT } = require('msedge-tts');
 
 const ALLOWED_VOICES = new Set([
+  // English
   'en-US-AriaNeural',
   'en-US-JennyNeural',
   'en-US-GuyNeural',
@@ -11,7 +12,31 @@ const ALLOWED_VOICES = new Set([
   'en-US-EricNeural',
   'en-GB-RyanNeural',
   'en-GB-SoniaNeural',
-  'en-AU-NatashaNeural'
+  'en-AU-NatashaNeural',
+  // Hindi
+  'hi-IN-SwaraNeural',
+  'hi-IN-MadhurNeural',
+  // Kannada
+  'kn-IN-SapnaNeural',
+  'kn-IN-GaganNeural',
+  // Tamil
+  'ta-IN-PallaviNeural',
+  'ta-IN-ValluvarNeural',
+  // Telugu
+  'te-IN-ShrutiNeural',
+  'te-IN-MohanNeural',
+  // Spanish
+  'es-ES-ElviraNeural',
+  'es-ES-AlvaroNeural',
+  // French
+  'fr-FR-DeniseNeural',
+  'fr-FR-HenriNeural',
+  // Arabic
+  'ar-SA-ZariyahNeural',
+  'ar-SA-HamedNeural',
+  // Japanese
+  'ja-JP-NanamiNeural',
+  'ja-JP-KeitaNeural'
 ]);
 
 module.exports = async function handler(req, res) {
@@ -33,7 +58,7 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const text = rawText.slice(0, 400);
+  const text = rawText.slice(0, 450);
   const voice = ALLOWED_VOICES.has(reqVoice) ? reqVoice : 'en-US-AriaNeural';
 
   try {

@@ -68,11 +68,12 @@
     const turns = [];
     let cursor = 0.14;
     const voiceMode = $('voiceMode').value;
+    const videoLang = $('videoLang').value;
 
     const addTurn = (who, text, charObj, slot) => {
       const clean = (text || '').trim();
       if (!clean) return;
-      const voiceId = window.StudioAudio.resolveVoiceId(charObj.type, charObj.name, slot, charObj.voice);
+      const voiceId = window.StudioAudio.resolveVoiceId(charObj.type, charObj.name, slot, charObj.voice, videoLang, clean);
       let prepared = null;
       if (voiceMode === 'neural') {
         prepared = window.StudioAudio.getCachedNeuralSpeech(clean, voiceId);
@@ -105,6 +106,17 @@
 
     sc._turns = turns;
     sc._speechTotalDur = turns.length ? cursor + 0.25 : 0;
+    sc._aiPrompt = $('aiBgEnabled').checked
+      ? window.StoryParser.buildAIEnvironmentPrompt(sc.rawLine, sc.env)
+      : '';
+
+    if (sc._aiPrompt && !window.SceneEnvironments.getCachedAIImage(sc._aiPrompt, cv.width, cv.height)) {
+      window.SceneEnvironments.preloadAIImage(sc._aiPrompt, cv.width, cv.height).then(img => {
+        if (img && !playing && !recording) {
+          drawAt(currentTime);
+        }
+      });
+    }
   }
 
   function rebuildTimeline() {
@@ -303,7 +315,9 @@
     const sitEmotion = sc.c1.action !== 'idle' ? sc.c1.emotion : (sc.c2.enabled ? sc.c2.emotion : sc.c1.emotion);
     const groundY = window.SceneEnvironments.drawEnvironment(targetCtx, sc.env, W, H, globalT, scrollOffset, {
       action: sitAction,
-      emotion: sitEmotion
+      emotion: sitEmotion,
+      lt,
+      aiPrompt: $('aiBgEnabled').checked ? sc._aiPrompt : ''
     });
 
     const baseScale = clamp(Math.min(W, H) / 480, 0.85, 1.75);
@@ -475,6 +489,7 @@
     const voiceMode = $('voiceMode').value;
     if (voiceMode === 'none') return;
 
+    const videoLang = $('videoLang').value;
     const turns = sc._turns || [];
 
     for (const tr of turns) {
@@ -485,11 +500,11 @@
       } else if (voiceMode === 'browser' || (voiceMode === 'neural' && !tr.prepared && !recording)) {
         const ms = Math.max(0, delay * 1000);
         if (ms <= 20) {
-          window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.charName, tr.slot);
+          window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.charName, tr.slot, videoLang);
         } else {
           const tid = setTimeout(() => {
             if (playing && !recording) {
-              window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.charName, tr.slot);
+              window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.charName, tr.slot, videoLang);
             }
           }, ms);
           browserTimers.push(tid);
@@ -560,41 +575,88 @@
     rafId = requestAnimationFrame(frame);
   }
 
-  async function preloadNeuralVoices() {
-    if ($('voiceMode').value !== 'neural') return true;
-    const tasks = [];
-    for (const sc of scenes) {
-      for (const tr of (sc._turns || [])) {
-        if (!tr.prepared) {
-          tasks.push(tr);
-        }
-      }
-    }
-    if (!tasks.length) return true;
-
-    let done = 0;
-    let okCount = 0;
+  async function prepareAssetsBeforeRun() {
     $('play').disabled = true;
     $('rec').disabled = true;
 
-    for (const tr of tasks) {
-      $('status').textContent = `Generating real character voices… (${done + 1}/${tasks.length})`;
-      const prep = await window.StudioAudio.prepareNeuralSpeech(tr.text, tr.voiceId);
-      if (prep) okCount++;
-      done++;
+    const videoLang = $('videoLang').value;
+    const shouldTranslate = videoLang !== 'auto' && $('autoTranslate').checked;
+
+    if (shouldTranslate) {
+      $('status').textContent = 'Translating character lines…';
+      for (const sc of scenes) {
+        if (sc._origC1Text === undefined) sc._origC1Text = sc.c1.text;
+        if (sc._origC2Text === undefined) sc._origC2Text = sc.c2.text;
+        if (sc._origC1Text) {
+          sc.c1.text = await window.StudioAudio.translateText(sc._origC1Text, videoLang);
+        }
+        if (sc.c2.enabled && sc._origC2Text) {
+          sc.c2.text = await window.StudioAudio.translateText(sc._origC2Text, videoLang);
+        }
+        sc.text = sc.c1.text || sc.c2.text || '';
+      }
+      rebuildTimeline();
     }
+
+    const tasks = [];
+    if ($('voiceMode').value === 'neural') {
+      for (const sc of scenes) {
+        for (const tr of (sc._turns || [])) {
+          if (!tr.prepared) tasks.push({ kind: 'voice', tr });
+        }
+      }
+    }
+
+    const aiTasks = [];
+    if ($('aiBgEnabled').checked) {
+      for (const sc of scenes) {
+        if (sc._aiPrompt && !window.SceneEnvironments.getCachedAIImage(sc._aiPrompt, cv.width, cv.height)) {
+          aiTasks.push(sc._aiPrompt);
+        }
+      }
+    }
+
+    const totalAssets = tasks.length + aiTasks.length;
+    let done = 0;
+
+    if (aiTasks.length) {
+      $('status').textContent = `Generating AI realistic backgrounds (${aiTasks.length}) & voices…`;
+    }
+
+    const aiPromises = aiTasks.map(prompt =>
+      window.SceneEnvironments.preloadAIImage(prompt, cv.width, cv.height).then(res => {
+        done++;
+        if (totalAssets > 0) {
+          $('status').textContent = `Preparing AI scenes & real voices… (${done}/${totalAssets})`;
+        }
+        return res;
+      })
+    );
+
+    let voiceOk = tasks.length === 0;
+    const voicePromise = (async () => {
+      for (const item of tasks) {
+        const prep = await window.StudioAudio.prepareNeuralSpeech(item.tr.text, item.tr.voiceId);
+        if (prep) voiceOk = true;
+        done++;
+        $('status').textContent = `Preparing AI scenes & real voices… (${done}/${totalAssets})`;
+      }
+    })();
+
+    await Promise.all([voicePromise, ...aiPromises]);
 
     rebuildTimeline();
     renderSceneTabs();
     syncInspector();
     renderTimelineTicks();
     updateTimelineUI();
+    drawAt(currentTime);
 
     $('play').disabled = false;
     $('rec').disabled = false;
 
-    if (okCount === 0) {
-      $('status').textContent = 'Neural TTS API unreachable here; using Browser Natural Voices for preview.';
+    if ($('voiceMode').value === 'neural' && tasks.length > 0 && !voiceOk) {
+      $('status').textContent = 'Neural TTS API unreachable locally; using Browser Natural Voices for preview.';
       return false;
     }
     $('status').textContent = '';
@@ -610,7 +672,7 @@
       return;
     }
     window.StudioAudio.ensureContext();
-    await preloadNeuralVoices();
+    await prepareAssetsBeforeRun();
     startPlayback(false);
   };
 
@@ -704,7 +766,7 @@
 
     stopPlayback();
     window.StudioAudio.ensureContext();
-    await preloadNeuralVoices();
+    await prepareAssetsBeforeRun();
 
     recording = true;
     $('rec').disabled = true;
@@ -807,7 +869,10 @@
 
   $('scEnv').onchange = () => updateSelectedScene(sc => { sc.env = $('scEnv').value; });
   $('scDur').onchange = () => updateSelectedScene(sc => { sc.duration = +$('scDur').value; });
-  $('c1Text').oninput = () => updateSelectedScene(sc => { sc.c1.text = $('c1Text').value; });
+  $('c1Text').oninput = () => updateSelectedScene(sc => {
+    sc.c1.text = $('c1Text').value;
+    sc._origC1Text = sc.c1.text;
+  });
   $('c1Type').onchange = () => updateSelectedScene(sc => { sc.c1.type = $('c1Type').value; });
   $('c1Color').oninput = () => updateSelectedScene(sc => { sc.c1.color = $('c1Color').value; });
   $('c1Action').onchange = () => updateSelectedScene(sc => { sc.c1.action = $('c1Action').value; });
@@ -819,7 +884,10 @@
       sc.c2.enabled = $('c2Enabled').checked;
     });
   };
-  $('c2Text').oninput = () => updateSelectedScene(sc => { sc.c2.text = $('c2Text').value; });
+  $('c2Text').oninput = () => updateSelectedScene(sc => {
+    sc.c2.text = $('c2Text').value;
+    sc._origC2Text = sc.c2.text;
+  });
   $('c2Type').onchange = () => updateSelectedScene(sc => { sc.c2.type = $('c2Type').value; });
   $('c2Color').oninput = () => updateSelectedScene(sc => { sc.c2.color = $('c2Color').value; });
   $('c2Action').onchange = () => updateSelectedScene(sc => { sc.c2.action = $('c2Action').value; });
@@ -836,6 +904,9 @@
     const key = $('presetSelect').value;
     if (!key) return;
     if (playing) stopPlayback();
+    if (key === 'hindi_story' || key === 'kannada_story') {
+      $('videoLang').value = 'auto';
+    }
     $('txt').value = window.StoryParser.PRESETS[key] || '';
     selectedIdx = 0;
     currentTime = 0;
@@ -852,9 +923,16 @@
     root.setAttribute('data-theme', next);
   };
 
-  ['txt', 'ratio', 'textMode', 'transition', 'font', 'dur', 'voiceMode', 'fitSpeech'].forEach(id => {
+  ['txt', 'ratio', 'textMode', 'transition', 'font', 'dur', 'voiceMode', 'fitSpeech', 'videoLang', 'aiBgEnabled', 'autoTranslate'].forEach(id => {
     $(id).addEventListener('input', () => {
-      if (playing && (id === 'txt' || id === 'voiceMode')) stopPlayback();
+      if (playing && (id === 'txt' || id === 'voiceMode' || id === 'videoLang')) stopPlayback();
+      if (id === 'videoLang' && $('videoLang').value === 'auto') {
+        for (const sc of scenes) {
+          if (sc._origC1Text !== undefined) sc.c1.text = sc._origC1Text;
+          if (sc._origC2Text !== undefined) sc.c2.text = sc._origC2Text;
+          sc.text = sc.c1.text || sc.c2.text || '';
+        }
+      }
       syncFromScript(true);
     });
   });

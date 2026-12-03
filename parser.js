@@ -6,7 +6,13 @@
     { id: 'robot', label: 'Robot / AI Bot' },
     { id: 'wizard', label: 'Wizard / Mage' },
     { id: 'astronaut', label: 'Astronaut' },
-    { id: 'cat', label: 'Cat Mascot' },
+    { id: 'cat', label: 'Animal: Cat' },
+    { id: 'dog', label: 'Animal: Dog / Puppy' },
+    { id: 'lion', label: 'Animal: Lion' },
+    { id: 'bunny', label: 'Animal: Bunny / Rabbit' },
+    { id: 'panda', label: 'Animal: Panda' },
+    { id: 'bird', label: 'Animal: Bird / Parrot' },
+    { id: 'elephant', label: 'Animal: Elephant' },
     { id: 'ninja', label: 'Ninja' },
     { id: 'alien', label: 'Alien' },
     { id: 'chef', label: 'Chef / Creator' }
@@ -81,7 +87,22 @@
       'Sam: Hmm, what should we build next?\n' +
       'Sam gets a bright idea and starts coding fast at the studio\n' +
       'Nova the robot runs across the city delivering updates\n' +
-      'Sam: We launched! | Nova: Mission accomplished!'
+      'Sam: We launched! | Nova: Mission accomplished!',
+    animals:
+      'Alex walks with a happy dog in the sunny park\n' +
+      'A golden lion dances in the jungle!\n' +
+      'A cute bunny jumps in the snowy mountains\n' +
+      'A friendly elephant celebrates with confetti at sunset',
+    hindi_story:
+      'अलेक्स: नमस्ते! जंगल की कहानी में आपका स्वागत है।\n' +
+      'शेर: चलो आज हम सब नाचते हैं! | अलेक्स: हाँ, बहुत मज़ा आएगा!\n' +
+      'एक प्यारा कुत्ता और हाथी जंगल में खेलते हैं\n' +
+      'सूर्यास्त में सब खुशी से जश्न मनाते हैं!',
+    kannada_story:
+      'ಅಲೆಕ್ಸ್: ನಮಸ್ಕಾರ! ನಮ್ಮ ಕಾಡಿನ ಕಥೆಗೆ ಸ್ವಾಗತ.\n' +
+      'ಸಿಂಹ: ಬನ್ನಿ ಇಂದು ಕಾಡಿನಲ್ಲಿ ಕುಣಿಯೋಣ! | ಅಲೆಕ್ಸ್: ಹೌದು, ತುಂಬಾ ಸಂತೋಷ!\n' +
+      'ಒಂದು ಮುದ್ದಾದ ನಾಯಿ ಮತ್ತು ಆನೆ ಉದ್ಯಾನದಲ್ಲಿ ಆಟವಾಡುತ್ತವೆ\n' +
+      'ಸೂರ್ಯಾಸ್ತದ ಸಮಯದಲ್ಲಿ ಎಲ್ಲರೂ ಸಂಭ್ರಮಿಸುತ್ತಾರೆ!'
   };
 
   const PALETTE = [
@@ -96,30 +117,36 @@
   ];
 
   const ARCHETYPE_RULES = [
-    { id: 'robot', re: /\b(robots?|bots?|androids?|cyborgs?|mechs?|nova|drones?)\b/i },
-    { id: 'wizard', re: /\b(wizards?|mages?|witch(?:es)?|sorcerers?|merlin)\b/i },
-    { id: 'astronaut', re: /\b(astronauts?|astro|cosmonauts?|spacem[ae]n|spacewom[ae]n|launchpad)\b/i },
-    { id: 'cat', re: /\b(cats?|kitt(?:y|ies)|kittens?|neko|pets?|meow|felines?)\b/i },
+    { id: 'dog', re: /\b(dogs?|pupp(?:y|ies)|hounds?|canines?)\b|(कुत्ता|कुत्ते|पिल्ला|ನಾಯಿ)/i },
+    { id: 'lion', re: /\b(lions?|tigers?|cubs?|panthers?|leopards?)\b|(शेर|बाघ|ಸಿಂಹ|ಹುಲಿ)/i },
+    { id: 'bunny', re: /\b(bunn(?:y|ies)|rabbits?|hares?)\b|(खरगोश|ಮೊಲ)/i },
+    { id: 'panda', re: /\b(pandas?|bears?|grizzly)\b|(पांडा|भालू|ಕರಡಿ)/i },
+    { id: 'bird', re: /\b(birds?|parrots?|eagles?|owls?|pigeons?|sparrows?|crows?)\b|(पक्षी|चिड़िया|तोता|ಹಕ್ಕಿ|ಗಿಳಿ)/i },
+    { id: 'elephant', re: /\b(elephants?|mammoths?)\b|(हाथी|ಆನೆ)/i },
+    { id: 'cat', re: /\b(cats?|kitt(?:y|ies)|kittens?|neko|pets?|meow|felines?)\b|(बिल्ली|ಬೆಕ್ಕು)/i },
+    { id: 'robot', re: /\b(robots?|bots?|androids?|cyborgs?|mechs?|nova|drones?)\b|(रोबोट|ರೋಬೋಟ್)/i },
+    { id: 'wizard', re: /\b(wizards?|mages?|witch(?:es)?|sorcerers?|merlin)\b|(जादूगर|ಮಾಂತ್ರಿಕ)/i },
+    { id: 'astronaut', re: /\b(astronauts?|astro|cosmonauts?|spacem[ae]n|spacewom[ae]n|launchpad)\b|(अंतरिक्ष यात्री|ಗಗನಯಾತ್ರಿ)/i },
     { id: 'ninja', re: /\b(ninjas?|shinobi|samurai|fighters?)\b/i },
-    { id: 'alien', re: /\b(aliens?|ufos?|martians?|extraterrestrials?)\b/i },
-    { id: 'chef', re: /\b(chefs?|cooks?|bakers?|artists?|painters?|baristas?)\b/i },
-    { id: 'hero', re: /\b(alex|maya|leo|sam|heros?|heroes|humans?|boys?|girls?|friends?|persons?|founders?|students?)\b/i }
+    { id: 'alien', re: /\b(aliens?|ufos?|martians?|extraterrestrials?)\b|(एलियन|ಏಲಿಯನ್)/i },
+    { id: 'chef', re: /\b(chefs?|cooks?|bakers?|artists?|painters?|baristas?)\b|(रसोइया|ಅಡುಗೆಯವ)/i },
+    { id: 'hero', re: /\b(alex|maya|leo|sam|heros?|heroes|humans?|boys?|girls?|friends?|persons?|founders?|students?)\b|(अलेक्स|माया|लड़का|लड़की|दोस्त|ಅಲೆಕ್ಸ್|ಮಾಯಾ|ಗೆಳೆಯ)/i }
   ];
 
   const ACTION_RULES = [
-    { id: 'celebrate', re: /\b(celebrat(?:e|es|ed|ing)|cheers?|cheering|party|confetti|win|wins|victory|yay|hooray|congrats|launched)\b/i },
-    { id: 'code', re: /\b(cod(?:e|es|ed|ing)|programs?|programming|hacks?|hacking|laptop|typ(?:e|es|ing)|developer|build(?:s|ing)?|computer|works?|working)\b/i },
-    { id: 'think', re: /\b(thinks?|thought|thinking|wonders?|wondering|idea|hmm|ponders?|question|plans?)\b/i },
-    { id: 'magic', re: /\b(casts?|casting|magic(?:al)?|spells?|wands?|enchants?|sparkles?|potions?|summons?)\b/i },
-    { id: 'dance', re: /\b(danc(?:e|es|ed|ing)|groov(?:e|es|ing)|boogie|vib(?:e|es|ing)|disco|music|sings?|singing)\b/i },
-    { id: 'fly', re: /\b(fl(?:y|ies|ew|ying)|soars?|soaring|hovers?|hovering|floats?|floating|jetpack|rocket|glid(?:e|es|ing))\b/i },
-    { id: 'sleep', re: /\b(sleeps?|slept|sleeping|sleepy|naps?|napping|yawns?|yawning|tired|dreams?|dreaming|zzz|bedtime)\b/i },
-    { id: 'jump', re: /\b(jumps?|jumped|jumping|leaps?|hops?|hopping|bounc(?:e|es|ing))\b/i },
-    { id: 'run', re: /\b(runs?|ran|running|sprints?|sprinting|dash(?:es|ing)?|rush(?:es|ing)?|chas(?:e|es|ing)|fast)\b/i },
-    { id: 'walk', re: /\b(walks?|walked|walking|strolls?|wanders?|march(?:es|ing)?|steps?|arriv(?:e|es|ing))\b/i },
-    { id: 'wave', re: /\b(wav(?:e|es|ed|ing)|hello|hi|hey|welcomes?|greets?|greeting|goodbye|bye)\b/i },
-    { id: 'sad', re: /\b(sad|cr(?:y|ies|ying)|sorry|upset|lonely|oops|broken|fails?|failed)\b/i },
-    { id: 'talk', re: /\b(talks?|talked|talking|speaks?|speaking|says?|saying|asks?|asking|explains?|chat(?:s|ting)?|tells?|discuss(?:es|ing)?)\b/i }
+    { id: 'celebrate', re: /\b(celebrat(?:e|es|ed|ing)|cheers?|cheering|party|confetti|win|wins|victory|yay|hooray|congrats|launched)\b|(जश्न|बधाई|जीत|ಸಂಭ್ರಮ|ವಿಜಯ)/i },
+    { id: 'code', re: /\b(cod(?:e|es|ed|ing)|programs?|programming|hacks?|hacking|laptop|typ(?:e|es|ing)|developer|build(?:s|ing)?|computer|works?|working)\b|(कोडिंग|लैपटॉप|ಕೋಡಿಂಗ್)/i },
+    { id: 'think', re: /\b(thinks?|thought|thinking|wonders?|wondering|idea|hmm|ponders?|question|plans?)\b|(सोच|विचार|ಆಲೋಚನೆ|ಯೋಚನೆ)/i },
+    { id: 'magic', re: /\b(casts?|casting|magic(?:al)?|spells?|wands?|enchants?|sparkles?|potions?|summons?)\b|(जादू|मंत्र|ಮ್ಯಾಜಿಕ್)/i },
+    { id: 'dance', re: /\b(danc(?:e|es|ed|ing)|groov(?:e|es|ing)|boogie|vib(?:e|es|ing)|disco|music|sings?|singing)\b|(नाच|नृत्य|गाना|ಕುಣಿ|ನೃತ್ಯ|ಹಾಡು)/i },
+    { id: 'fly', re: /\b(fl(?:y|ies|ew|ying)|soars?|soaring|hovers?|hovering|floats?|floating|jetpack|rocket|glid(?:e|es|ing))\b|(उड़|उड़ना|ಹಾರ|ಹಾರು)/i },
+    { id: 'sleep', re: /\b(sleeps?|slept|sleeping|sleepy|naps?|napping|yawns?|yawning|tired|dreams?|dreaming|zzz|bedtime)\b|(सोना|नींद|सपना|ನಿದ್ರೆ|ಮಲಗು)/i },
+    { id: 'jump', re: /\b(jumps?|jumped|jumping|leaps?|hops?|hopping|bounc(?:e|es|ing))\b|(कूद|उछल|ಜಿಗಿ|ಹಾರುವುದು)/i },
+    { id: 'run', re: /\b(runs?|ran|running|sprints?|sprinting|dash(?:es|ing)?|rush(?:es|ing)?|chas(?:e|es|ing)|fast)\b|(दौड़|भाग|ಓಡು)/i },
+    { id: 'walk', re: /\b(walks?|walked|walking|strolls?|wanders?|march(?:es|ing)?|steps?|arriv(?:e|es|ing))\b|(चल|टहल|ನಡೆ)/i },
+    { id: 'wave', re: /\b(wav(?:e|es|ed|ing)|hello|hi|hey|welcomes?|greets?|greeting|goodbye|bye)\b|(नमस्ते|स्वागत|ನಮಸ್ಕಾರ|ಸ್ವಾಗತ)/i },
+    { id: 'sad', re: /\b(sad|cr(?:y|ies|ying)|sorry|upset|lonely|oops|broken|fails?|failed)\b|(दुखी|उदास|रो|ದುಃಖ|ಅಳು)/i },
+    { id: 'talk', re: /\b(talks?|talked|talking|speaks?|speaking|says?|saying|asks?|asking|explains?|chat(?:s|ting)?|tells?|discuss(?:es|ing)?)\b|(बात|बोल|ಮಾತನಾಡು|ಹೇಳು)/i }
   ];
 
   const EMOTION_RULES = [
@@ -133,19 +160,40 @@
   ];
 
   const ENV_RULES = [
-    { id: 'space', re: /\b(space|planets?|moon|galaxy|mars|orbit|cosmos|nebula|asteroids?|rocket|launchpad)\b/i },
-    { id: 'castle', re: /\b(castle|kingdom|palace|tower|dungeon|throne|dragon|enchanted|mystic)\b/i },
-    { id: 'snow', re: /\b(snow|snowy|winter|ice|icy|glacier|blizzard|ski|frozen|cold|arctic)\b/i },
-    { id: 'aurora', re: /\b(aurora|night|stars|starry|dream|sleep|moonlight|midnight)\b/i },
-    { id: 'sky', re: /\b(sky|clouds?|airborne|wings?|soar(?:ing)?|airplane|bird)\b/i },
-    { id: 'cafe', re: /\b(cafe|coffee|kitchen|restaurant|bakery|dinner|breakfast|lunch|tea|cook(?:ing)?|bake|baking|pizza)\b/i },
-    { id: 'city', re: /\b(city|futuristic|cyber|neon|street|buildings?|downtown|urban|skyline|town|traffic)\b/i },
-    { id: 'forest', re: /\b(forest|woods|trees?|park|nature|garden|meadow|grass|jungle|camping)\b/i },
-    { id: 'sunset', re: /\b(sunset|sunrise|beach|ocean|sea|island|golden|evening|vacation|summer|waves)\b/i },
-    { id: 'studio', re: /\b(studio|office|desk|room|home|laptop|coding|prototype|startup|school|classroom|library|study)\b/i },
-    { id: 'stage', re: /\b(stage|spotlight|show|concert|theater|launch|presentation|demo|party|disco|festival)\b/i },
-    { id: 'rain', re: /\b(rain|rainy|storm|umbrella|thunder|puddle|wet|monsoon|gloomy)\b/i }
+    { id: 'space', re: /\b(space|planets?|moon|galaxy|mars|orbit|cosmos|nebula|asteroids?|rocket|launchpad)\b|(अंतरिक्ष|चाँद|ग्रह|ಬಾಹ್ಯಾಕಾಶ|ಚಂದ್ರ)/i },
+    { id: 'castle', re: /\b(castle|kingdom|palace|tower|dungeon|throne|dragon|enchanted|mystic)\b|(महल|किला|ಅರಮನೆ|ಕೋಟೆ)/i },
+    { id: 'snow', re: /\b(snow|snowy|winter|ice|icy|glacier|blizzard|ski|frozen|cold|arctic)\b|(बर्फ|सर्द|हिम|ಹಿಮ|ಚಳಿಗಾಲ)/i },
+    { id: 'aurora', re: /\b(aurora|night|stars|starry|dream|sleep|moonlight|midnight)\b|(रात|तारे|रात्रि|ರಾತ್ರಿ|ನಕ್ಷತ್ರ)/i },
+    { id: 'sky', re: /\b(sky|clouds?|airborne|wings?|soar(?:ing)?|airplane|bird)\b|(आसमान|बादल|ಆಕಾಶ|ಮೋಡ)/i },
+    { id: 'cafe', re: /\b(cafe|coffee|kitchen|restaurant|bakery|dinner|breakfast|lunch|tea|cook(?:ing)?|bake|baking|pizza)\b|(कॉफी|रसोई|चाय|ಕಾಫಿ|ಅಡುಗೆಮನೆ)/i },
+    { id: 'city', re: /\b(city|futuristic|cyber|neon|street|buildings?|downtown|urban|skyline|town|traffic)\b|(शहर|नगर|ನಗರ|ಪಟ್ಟಣ)/i },
+    { id: 'forest', re: /\b(forest|woods|trees?|park|nature|garden|meadow|grass|jungle|camping)\b|(जंगल|बगीचा|वन|पेड़|ಕಾಡು|ಉದ್ಯಾನ|ಮರ)/i },
+    { id: 'sunset', re: /\b(sunset|sunrise|beach|ocean|sea|island|golden|evening|vacation|summer|waves)\b|(सूर्यास्त|समुद्र|शाम|ಸೂರ್ಯಾಸ್ತ|ಸಮುದ್ರ|ಸಂಜೆ)/i },
+    { id: 'studio', re: /\b(studio|office|desk|room|home|laptop|coding|prototype|startup|school|classroom|library|study)\b|(स्टूडियो|ऑफिस|घर|स्कूल|ಸ್ಟುಡಿಯೋ|ಕಚೇರಿ|ಮನೆ)/i },
+    { id: 'stage', re: /\b(stage|spotlight|show|concert|theater|launch|presentation|demo|party|disco|festival)\b|(मंच|पार्टी|उत्सव|ವೇದಿಕೆ|ಪಾರ್ಟಿ)/i },
+    { id: 'rain', re: /\b(rain|rainy|storm|umbrella|thunder|puddle|wet|monsoon|gloomy)\b|(बारिश|वर्षा|तूफान|ಮಳೆ|ಬಿರುಗಾಳಿ)/i }
   ];
+
+  const ENV_AI_DESCRIPTIONS = {
+    aurora: 'photorealistic northern lights aurora borealis over dark mountain lake and starry sky, cinematic wide angle',
+    city: 'photorealistic futuristic neon city street at twilight, glowing skyscrapers, wet pavement reflections, cinematic wide shot',
+    forest: 'photorealistic lush sunlit green jungle forest clearing with volumetric god rays, rich foliage, cinematic wide shot',
+    space: 'photorealistic deep outer space cosmos with colorful nebula, glowing ringed planet, lunar surface foreground, cinematic',
+    sunset: 'photorealistic golden hour tropical beach ocean sunset, warm reflections on calm waves, cinematic wide shot',
+    studio: 'photorealistic cozy modern creative studio interior with warm lamp, wooden desk, big window, cinematic depth of field',
+    stage: 'photorealistic concert theater stage with dramatic colorful spotlights, glowing floor reflections, atmospheric haze',
+    rain: 'photorealistic moody rainy city street at dusk, warm streetlamp reflections on wet cobblestones, cinematic',
+    castle: 'photorealistic enchanted medieval castle under glowing full moon and floating warm lanterns, fantasy realism',
+    snow: 'photorealistic majestic snow-covered alpine mountains, crisp winter daylight, evergreen pines, cinematic wide shot',
+    sky: 'photorealistic high altitude bright blue sky above soft golden sunlit clouds, volumetric sunlight, cinematic',
+    cafe: 'photorealistic cozy artisan cafe interior with warm hanging lights, wooden counter, warm atmospheric bokeh'
+  };
+
+  function buildAIEnvironmentPrompt(rawLine, envId) {
+    const base = ENV_AI_DESCRIPTIONS[envId] || ENV_AI_DESCRIPTIONS.aurora;
+    const asciiHint = String(rawLine || '').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    return `${base}${asciiHint ? ', inspired by scene: ' + asciiHint : ''}, realistic photography, no people, no animals, no text, no watermark`;
+  }
 
   function inferSituationEnv(rawLine, c1Type, c1Action, c1Emotion, c2Type, c2Action, idx, prevEnv) {
     const explicit = detectMatch(ENV_RULES, rawLine, null);
@@ -198,7 +246,7 @@
   }
 
   function extractSpeaker(line) {
-    const m = line.match(/^([A-Za-z][A-Za-z0-9 _.-]{0,20}):\s+(.+)$/);
+    const m = line.match(/^([^\s:][^:]{0,22}):\s+(.+)$/);
     if (!m) return { speaker: '', text: line.trim() };
     return { speaker: m[1].trim(), text: m[2].trim() };
   }
@@ -212,7 +260,8 @@
       type = detectMatch(ARCHETYPE_RULES, contextHint, null);
     }
     if (!type) {
-      type = CHARACTER_TYPES[hashString(key) % CHARACTER_TYPES.length].id;
+      const nonAnimalDefaults = ['hero', 'robot', 'wizard', 'astronaut'];
+      type = nonAnimalDefaults[hashString(key) % nonAnimalDefaults.length];
     }
     const color = PALETTE[castOrder.length % PALETTE.length];
     const profile = { name, type, color, slot: castOrder.length };
@@ -231,7 +280,7 @@
         return { first: pairMatch[1], second };
       }
     }
-    if (/\b(they|together|friends|both|each other)\b/i.test(line)) {
+    if (/\b(they|together|friends|both|each other|everyone|everybody|all)\b|(सब|सभी|दोनों|ಎಲ್ಲರೂ|ಇಬ್ಬರೂ)/i.test(line)) {
       return { first: speaker || 'Lead', second: 'Partner' };
     }
     return null;
@@ -471,6 +520,7 @@
     EMOTIONS,
     ENVIRONMENTS,
     PRESETS,
-    parseScript
+    parseScript,
+    buildAIEnvironmentPrompt
   };
 })(window);

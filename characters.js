@@ -375,6 +375,61 @@
       ctx.fill();
     }
 
+    // Animal snout / beak / nose details
+    if (charType === 'dog' || charType === 'lion' || charType === 'panda') {
+      ctx.fillStyle = charType === 'lion' ? '#ffe099' : '#f8f5f0';
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 11, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1f1d2b';
+      ctx.beginPath();
+      ctx.ellipse(2, 2, 4.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (charType === 'bunny') {
+      ctx.fillStyle = '#ff6b9d';
+      ctx.beginPath();
+      ctx.ellipse(2, 2, 3.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (charType === 'bird') {
+      const openAmt = talking ? (typeof mouthOpen === 'number' ? clamp(mouthOpen, 0, 1) : Math.abs(Math.sin(t * 14))) : 0;
+      ctx.fillStyle = '#ff9f1c';
+      // Upper beak
+      ctx.beginPath();
+      ctx.moveTo(4, 2);
+      ctx.lineTo(22, 5);
+      ctx.lineTo(4, 8);
+      ctx.closePath();
+      ctx.fill();
+      // Lower beak opens when speaking
+      ctx.fillStyle = '#e67e00';
+      ctx.beginPath();
+      ctx.moveTo(4, 8);
+      ctx.lineTo(18, 9 + openAmt * 6);
+      ctx.lineTo(4, 12 + openAmt * 5);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    } else if (charType === 'elephant') {
+      // Animated trunk curving forward
+      const sway = Math.sin(t * 3.5) * 4 + (action === 'celebrate' || action === 'wave' ? -10 : 0);
+      ctx.strokeStyle = '#9aa8bd';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(4, 4);
+      ctx.quadraticCurveTo(22, 8 + sway * 0.4, 24, 24 + sway);
+      ctx.stroke();
+      // Cute white tusks
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-4, 10);
+      ctx.quadraticCurveTo(-8, 19, -2, 22);
+      ctx.lineTo(1, 13);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+
     // Cat nose & whiskers
     if (charType === 'cat') {
       ctx.fillStyle = '#ff6b9d';
@@ -569,6 +624,139 @@
       ctx.fill();
 
       drawFace(ctx, 'cat', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'dog') {
+      const earBob = Math.sin(t * 7) * 0.12;
+      // Floppy ears
+      [-1, 1].forEach(side => {
+        ctx.save();
+        ctx.translate(side * 22, -10);
+        ctx.rotate(side * (0.25 + earBob));
+        ctx.fillStyle = '#7c4d2b';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 8, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.fillStyle = '#d49a6a';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 24, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'dog', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'lion') {
+      // Fluffy scalloped mane
+      ctx.fillStyle = '#c8641e';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 24, -2 + Math.sin(a) * 24, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Round ears
+      ctx.fillStyle = '#f4a242';
+      ctx.beginPath();
+      ctx.arc(-18, -20, 7, 0, Math.PI * 2);
+      ctx.arc(18, -20, 7, 0, Math.PI * 2);
+      ctx.fill();
+      // Face
+      ctx.fillStyle = '#f8be5a';
+      ctx.beginPath();
+      ctx.arc(0, -1, 22, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'lion', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'bunny') {
+      const earWiggle = Math.sin(t * 5) * 0.08;
+      [-1, 1].forEach(side => {
+        ctx.save();
+        ctx.translate(side * 11, -20);
+        ctx.rotate(side * (0.14 + earWiggle));
+        ctx.fillStyle = '#f8f7fc';
+        ctx.beginPath();
+        ctx.ellipse(0, -19, 7.5, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffb3c6';
+        ctx.beginPath();
+        ctx.ellipse(0, -18, 4, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 24, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'bunny', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'panda') {
+      // Black ears
+      ctx.fillStyle = '#1b1b26';
+      ctx.beginPath();
+      ctx.arc(-18, -20, 9, 0, Math.PI * 2);
+      ctx.arc(18, -20, 9, 0, Math.PI * 2);
+      ctx.fill();
+      // White head
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 25, 23, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Black eye patches
+      ctx.fillStyle = '#1b1b26';
+      ctx.beginPath();
+      ctx.ellipse(-9, -4, 7.5, 9, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(11, -4, 7.5, 9, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'panda', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'bird') {
+      // Crest feathers
+      ctx.fillStyle = shadeHex(color, -30);
+      ctx.beginPath();
+      ctx.moveTo(-4, -22);
+      ctx.lineTo(-10, -37);
+      ctx.lineTo(3, -25);
+      ctx.lineTo(7, -34);
+      ctx.lineTo(10, -21);
+      ctx.closePath();
+      ctx.fill();
+      // Feathered head
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, -2, 23, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'bird', emotion, t, talking, action, mouthOpen);
+      return;
+    }
+
+    if (charType === 'elephant') {
+      const flap = Math.sin(t * 4) * 3;
+      // Large flapping ears
+      ctx.fillStyle = '#8d9cb3';
+      ctx.beginPath();
+      ctx.ellipse(-26, -2 + flap * 0.4, 15, 22, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(26, -2 + flap * 0.4, 15, 22, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5b8c8';
+      ctx.beginPath();
+      ctx.ellipse(-26, 0 + flap * 0.4, 8, 14, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(26, 0 + flap * 0.4, 8, 14, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Head
+      ctx.fillStyle = '#a8b5c9';
+      ctx.beginPath();
+      ctx.arc(0, -2, 24, 0, Math.PI * 2);
+      ctx.fill();
+      drawFace(ctx, 'elephant', emotion, t, talking, action, mouthOpen);
       return;
     }
 
@@ -844,19 +1032,55 @@
     ctx.scale(facing * scale * pose.squashX, scale * pose.squashY);
 
     const suitDark = shadeHex(color, -40);
-    const limbColor = type === 'robot' ? '#94a3b8' : type === 'ninja' ? '#1c1b29' : suitDark;
-    const handColor = type === 'robot' ? color : type === 'alien' ? '#80ed99' : type === 'cat' ? shadeHex(color, 45) : '#ffd8b8';
+    const animalLimbs = {
+      dog: '#b57b4c',
+      lion: '#d98a2b',
+      bunny: '#e6e4f0',
+      panda: '#1b1b26',
+      bird: shadeHex(color, -25),
+      elephant: '#8291a8'
+    };
+    const animalHands = {
+      dog: '#d49a6a',
+      lion: '#f8be5a',
+      bunny: '#ffffff',
+      panda: '#1b1b26',
+      bird: color,
+      elephant: '#a8b5c9'
+    };
+    const limbColor = type === 'robot' ? '#94a3b8' : type === 'ninja' ? '#1c1b29' : (animalLimbs[type] || suitDark);
+    const handColor = type === 'robot' ? color : type === 'alien' ? '#80ed99' : type === 'cat' ? shadeHex(color, 45) : (animalHands[type] || '#ffd8b8');
 
-    // Cat wagging tail
-    if (type === 'cat') {
-      const wag = Math.sin(t * 6) * 14;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 8;
+    // Animal tails
+    if (type === 'cat' || type === 'dog' || type === 'lion') {
+      const wag = Math.sin(t * (type === 'dog' ? 11 : 6)) * 14;
+      ctx.strokeStyle = type === 'dog' ? '#b57b4c' : type === 'lion' ? '#d98a2b' : color;
+      ctx.lineWidth = type === 'lion' ? 5 : 8;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-14, -64);
-      ctx.quadraticCurveTo(-36, -74 + wag, -40, -98 + wag * 0.6);
+      ctx.quadraticCurveTo(-36, -74 + wag, -40, -96 + wag * 0.6);
       ctx.stroke();
+      if (type === 'lion') {
+        ctx.fillStyle = '#9e4711';
+        ctx.beginPath();
+        ctx.arc(-40, -96 + wag * 0.6, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === 'bunny') {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-18, -64, 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'bird') {
+      // Tail feathers
+      ctx.fillStyle = shadeHex(color, -35);
+      ctx.beginPath();
+      ctx.moveTo(-12, -64);
+      ctx.lineTo(-34, -52);
+      ctx.lineTo(-30, -72);
+      ctx.closePath();
+      ctx.fill();
     }
 
     // Wizard or Hero flowing cape when flying/magic
@@ -894,12 +1118,42 @@
       ctx.fill();
     }
 
-    ctx.fillStyle = type === 'astronaut' ? '#f8fafc' : type === 'chef' ? '#ffffff' : type === 'ninja' ? '#242336' : color;
+    const torsoFill =
+      type === 'astronaut' ? '#f8fafc' :
+      type === 'chef' || type === 'bunny' || type === 'panda' ? '#ffffff' :
+      type === 'ninja' ? '#242336' :
+      type === 'dog' ? '#d49a6a' :
+      type === 'lion' ? '#f4a242' :
+      type === 'elephant' ? '#a8b5c9' :
+      color;
+    ctx.fillStyle = torsoFill;
     roundRectPath(ctx, -17, -50, 34, 52, 13);
     ctx.fill();
 
-    // Outfit chest detail
-    if (type === 'robot') {
+    // Outfit / animal chest detail
+    if (type === 'panda') {
+      ctx.fillStyle = '#1b1b26';
+      roundRectPath(ctx, -17, -50, 34, 16, 8);
+      ctx.fill();
+    } else if (type === 'dog') {
+      ctx.fillStyle = color;
+      ctx.fillRect(-16, -48, 32, 7);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(4, -40, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'bird') {
+      // Flapping wing
+      const wingFlap = (action === 'fly' || action === 'dance' || action === 'celebrate') ? Math.sin(t * 16) * 0.55 : Math.sin(t * 3) * 0.08;
+      ctx.save();
+      ctx.translate(-4, -36);
+      ctx.rotate(wingFlap);
+      ctx.fillStyle = shadeHex(color, 35);
+      ctx.beginPath();
+      ctx.ellipse(-8, 8, 16, 9, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (type === 'robot') {
       ctx.fillStyle = '#1e293b';
       roundRectPath(ctx, -10, -38, 20, 16, 4);
       ctx.fill();
@@ -931,7 +1185,14 @@
     ctx.restore();
 
     // Front arm
-    const armInfo = drawLimb(ctx, 11, -44, 22, pose.rightArmA, 20, pose.rightElbowA, 10, color, handColor);
+    const frontArmColor =
+      type === 'dog' ? '#d49a6a' :
+      type === 'lion' ? '#f4a242' :
+      type === 'bunny' ? '#f1eff8' :
+      type === 'panda' ? '#1b1b26' :
+      type === 'elephant' ? '#a8b5c9' :
+      color;
+    const armInfo = drawLimb(ctx, 11, -44, 22, pose.rightArmA, 20, pose.rightElbowA, 10, frontArmColor, handColor);
 
     // Wizard wand/staff
     if (type === 'wizard' && (action === 'magic' || action === 'celebrate')) {
@@ -1049,18 +1310,20 @@
       ty += headerH;
     }
 
-    // Typewriter-like soft character reveal inside bubble
-    const revealFrac = clamp(progress / 0.55);
-    const fullStr = lines.join('\n');
-    const charLimit = Math.ceil(fullStr.length * revealFrac);
+    // Grapheme-safe soft reveal (preserves Hindi/Kannada/Tamil ligatures)
+    const revealFrac = clamp(progress / 0.5);
+    const segmenter = (typeof Intl !== 'undefined' && Intl.Segmenter) ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+    const lineGraphemes = lines.map(ln => segmenter ? [...segmenter.segment(ln)].map(s => s.segment) : Array.from(ln));
+    const totalG = lineGraphemes.reduce((acc, g) => acc + g.length, 0);
+    const charLimit = Math.ceil(totalG * revealFrac);
     let shown = 0;
 
     ctx.fillStyle = '#18172b';
     ctx.font = `700 ${fs}px ${fontFam}`;
-    lines.forEach((ln, idx) => {
+    lineGraphemes.forEach((gr, idx) => {
       const rem = Math.max(0, charLimit - shown);
-      const part = ln.slice(0, rem);
-      shown += ln.length + 1;
+      const part = gr.slice(0, rem).join('');
+      shown += gr.length;
       ctx.fillText(part, bx + 18, ty + idx * lh);
     });
 

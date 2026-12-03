@@ -5,21 +5,50 @@
   const ENV_FPS = 30;
 
   const NEURAL_VOICES = [
-    { id: 'auto', label: 'Auto (Match Character)' },
-    { id: 'en-US-AndrewNeural', label: 'Andrew (Warm Male US)' },
-    { id: 'en-US-AriaNeural', label: 'Aria (Expressive Female US)' },
-    { id: 'en-US-JennyNeural', label: 'Jenny (Friendly Female US)' },
-    { id: 'en-US-GuyNeural', label: 'Guy (Clear Male US)' },
-    { id: 'en-US-BrianNeural', label: 'Brian (Narrator Male US)' },
-    { id: 'en-US-AnaNeural', label: 'Ana (Bright Youth US)' },
-    { id: 'en-GB-RyanNeural', label: 'Ryan (British Male UK)' },
-    { id: 'en-GB-SoniaNeural', label: 'Sonia (British Female UK)' },
-    { id: 'en-AU-NatashaNeural', label: 'Natasha (Australian Female)' },
-    { id: 'en-US-ChristopherNeural', label: 'Christopher (Deep Male US)' }
+    { id: 'auto', label: 'Auto (Match Character & Language)' },
+    { id: 'en-US-AndrewNeural', label: 'English: Andrew (Male US)' },
+    { id: 'en-US-AriaNeural', label: 'English: Aria (Female US)' },
+    { id: 'en-US-JennyNeural', label: 'English: Jenny (Female US)' },
+    { id: 'en-US-GuyNeural', label: 'English: Guy (Male US)' },
+    { id: 'en-US-BrianNeural', label: 'English: Brian (Narrator US)' },
+    { id: 'en-US-AnaNeural', label: 'English: Ana (Bright Youth US)' },
+    { id: 'en-GB-RyanNeural', label: 'English: Ryan (Male UK)' },
+    { id: 'en-GB-SoniaNeural', label: 'English: Sonia (Female UK)' },
+    { id: 'en-AU-NatashaNeural', label: 'English: Natasha (Female AU)' },
+    { id: 'en-US-ChristopherNeural', label: 'English: Christopher (Deep US)' },
+    { id: 'hi-IN-MadhurNeural', label: 'Hindi: Madhur (Male IN)' },
+    { id: 'hi-IN-SwaraNeural', label: 'Hindi: Swara (Female IN)' },
+    { id: 'kn-IN-GaganNeural', label: 'Kannada: Gagan (Male IN)' },
+    { id: 'kn-IN-SapnaNeural', label: 'Kannada: Sapna (Female IN)' },
+    { id: 'ta-IN-ValluvarNeural', label: 'Tamil: Valluvar (Male IN)' },
+    { id: 'ta-IN-PallaviNeural', label: 'Tamil: Pallavi (Female IN)' },
+    { id: 'te-IN-MohanNeural', label: 'Telugu: Mohan (Male IN)' },
+    { id: 'te-IN-ShrutiNeural', label: 'Telugu: Shruti (Female IN)' },
+    { id: 'es-ES-AlvaroNeural', label: 'Spanish: Alvaro (Male ES)' },
+    { id: 'es-ES-ElviraNeural', label: 'Spanish: Elvira (Female ES)' },
+    { id: 'fr-FR-HenriNeural', label: 'French: Henri (Male FR)' },
+    { id: 'fr-FR-DeniseNeural', label: 'French: Denise (Female FR)' },
+    { id: 'ar-SA-HamedNeural', label: 'Arabic: Hamed (Male SA)' },
+    { id: 'ar-SA-ZariyahNeural', label: 'Arabic: Zariyah (Female SA)' },
+    { id: 'ja-JP-KeitaNeural', label: 'Japanese: Keita (Male JP)' },
+    { id: 'ja-JP-NanamiNeural', label: 'Japanese: Nanami (Female JP)' }
   ];
 
-  const FEMALE_NAMES = /^(maya|nova|emma|alice|sara|sarah|sofia|sophia|luna|lily|anna|aria|jenny|chloe|zoe|mia|ella|elena)$/i;
-  const MALE_NAMES = /^(alex|leo|sam|max|merlin|astro|andrew|guy|ryan|brian|david|john|liam|noah|ethan)$/i;
+  const LANG_VOICE_PAIRS = {
+    hi: { male: 'hi-IN-MadhurNeural', female: 'hi-IN-SwaraNeural' },
+    kn: { male: 'kn-IN-GaganNeural', female: 'kn-IN-SapnaNeural' },
+    ta: { male: 'ta-IN-ValluvarNeural', female: 'ta-IN-PallaviNeural' },
+    te: { male: 'te-IN-MohanNeural', female: 'te-IN-ShrutiNeural' },
+    es: { male: 'es-ES-AlvaroNeural', female: 'es-ES-ElviraNeural' },
+    fr: { male: 'fr-FR-HenriNeural', female: 'fr-FR-DeniseNeural' },
+    ar: { male: 'ar-SA-HamedNeural', female: 'ar-SA-ZariyahNeural' },
+    ja: { male: 'ja-JP-KeitaNeural', female: 'ja-JP-NanamiNeural' }
+  };
+
+  const FEMALE_NAMES = /^(maya|nova|emma|alice|sara|sarah|sofia|sophia|luna|lily|anna|aria|jenny|chloe|zoe|mia|ella|elena|माया|नोवा|ಮಾಯಾ|ನೋವಾ)$/i;
+  const MALE_NAMES = /^(alex|leo|sam|max|merlin|astro|andrew|guy|ryan|brian|david|john|liam|noah|ethan|अलेक्स|शेर|हाथी|ಅಲೆಕ್ಸ್|ಸಿಂಹ|ಆನೆ)$/i;
+
+  const translationCache = new Map();
 
   let actx = null;
   let masterGain = null;
@@ -77,9 +106,50 @@
     return actx;
   }
 
-  function resolveVoiceId(charType = 'hero', charName = '', slotIndex = 0, explicitVoice = 'auto') {
+  function detectTextLanguage(text) {
+    const s = String(text || '');
+    if (/[\u0C80-\u0CFF]/.test(s)) return 'kn';
+    if (/[\u0900-\u097F]/.test(s)) return 'hi';
+    if (/[\u0B80-\u0BFF]/.test(s)) return 'ta';
+    if (/[\u0C00-\u0C7F]/.test(s)) return 'te';
+    if (/[\u0600-\u06FF]/.test(s)) return 'ar';
+    if (/[\u3040-\u30FF\u4E00-\u9FAF]/.test(s)) return 'ja';
+    return 'en';
+  }
+
+  async function translateText(text, targetLang) {
+    const clean = String(text || '').trim();
+    if (!clean || !targetLang || targetLang === 'auto') return clean;
+    if (detectTextLanguage(clean) === targetLang) return clean;
+    if (global.location && global.location.protocol === 'file:') return clean;
+
+    const key = `${targetLang}|${clean}`;
+    if (translationCache.has(key)) return translationCache.get(key);
+
+    try {
+      const url = `/api/translate?text=${encodeURIComponent(clean)}&to=${encodeURIComponent(targetLang)}`;
+      const resp = await fetch(url);
+      if (!resp.ok) return clean;
+      const data = await resp.json();
+      const out = (data && data.text) ? String(data.text).trim() : clean;
+      translationCache.set(key, out);
+      return out;
+    } catch (_) {
+      return clean;
+    }
+  }
+
+  function resolveVoiceId(charType = 'hero', charName = '', slotIndex = 0, explicitVoice = 'auto', lang = 'auto', textSample = '') {
     if (explicitVoice && explicitVoice !== 'auto') return explicitVoice;
+
+    const effectiveLang = (lang && lang !== 'auto') ? lang : detectTextLanguage(textSample || charName);
     const nm = (charName || '').trim();
+    const wantsFemale = FEMALE_NAMES.test(nm) || (!MALE_NAMES.test(nm) && (slotIndex === 1 || charType === 'cat' || charType === 'bunny' || charType === 'alien' || charType === 'chef'));
+
+    if (effectiveLang && effectiveLang !== 'en' && LANG_VOICE_PAIRS[effectiveLang]) {
+      return wantsFemale ? LANG_VOICE_PAIRS[effectiveLang].female : LANG_VOICE_PAIRS[effectiveLang].male;
+    }
+
     if (FEMALE_NAMES.test(nm)) {
       return slotIndex === 1 ? 'en-US-JennyNeural' : 'en-US-AriaNeural';
     }
@@ -92,7 +162,15 @@
       case 'wizard':
         return 'en-GB-RyanNeural';
       case 'cat':
+      case 'bunny':
+      case 'bird':
         return 'en-US-AnaNeural';
+      case 'lion':
+      case 'elephant':
+        return 'en-US-ChristopherNeural';
+      case 'dog':
+      case 'panda':
+        return 'en-US-GuyNeural';
       case 'alien':
         return 'en-AU-NatashaNeural';
       case 'robot':
@@ -260,17 +338,19 @@
     };
   }
 
-  function pickNaturalBrowserVoice(voices, wantsFemale) {
-    const en = voices.filter(v => /^en/i.test(v.lang));
-    if (!en.length) return null;
-    const scored = en.map(v => {
+  function pickNaturalBrowserVoice(voices, wantsFemale, langCode = 'en') {
+    const prefix = langCode && langCode !== 'auto' ? langCode : 'en';
+    const matching = voices.filter(v => (v.lang || '').toLowerCase().startsWith(prefix));
+    const pool = matching.length ? matching : voices.filter(v => /^en/i.test(v.lang));
+    if (!pool.length) return null;
+    const scored = pool.map(v => {
       let score = 0;
       const n = v.name || '';
       if (/natural|neural|online/i.test(n)) score += 30;
       if (/google/i.test(n)) score += 20;
-      if (/samantha|daniel|karen|moira|aria|andrew|jenny|guy|ryan|sonia/i.test(n)) score += 15;
-      const isFemale = /aria|jenny|sonia|natasha|ana|zira|samantha|karen|victoria|female/i.test(n);
-      const isMale = /andrew|guy|ryan|brian|david|mark|daniel|george|male/i.test(n);
+      if (/samantha|daniel|karen|moira|aria|andrew|jenny|guy|ryan|sonia|swara|madhur|sapna|gagan/i.test(n)) score += 15;
+      const isFemale = /aria|jenny|sonia|natasha|ana|zira|samantha|karen|victoria|swara|sapna|pallavi|shruti|female/i.test(n);
+      const isMale = /andrew|guy|ryan|brian|david|mark|daniel|george|madhur|gagan|valluvar|mohan|male/i.test(n);
       if (wantsFemale && isFemale) score += 25;
       if (!wantsFemale && isMale) score += 25;
       return { v, score };
@@ -279,15 +359,17 @@
     return scored[0].v;
   }
 
-  function speakBrowserTTS(text, charType = 'hero', charName = '', slotIndex = 0) {
+  function speakBrowserTTS(text, charType = 'hero', charName = '', slotIndex = 0, lang = 'auto') {
     if (!global.speechSynthesis || !text) return;
     const utter = new SpeechSynthesisUtterance(text);
+    const effectiveLang = (lang && lang !== 'auto') ? lang : detectTextLanguage(text);
     const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
     const nm = (charName || '').trim();
-    const wantsFemale = FEMALE_NAMES.test(nm) || (!MALE_NAMES.test(nm) && (slotIndex === 1 || charType === 'cat' || charType === 'alien' || charType === 'chef'));
-    const chosen = pickNaturalBrowserVoice(voices, wantsFemale);
+    const wantsFemale = FEMALE_NAMES.test(nm) || (!MALE_NAMES.test(nm) && (slotIndex === 1 || charType === 'cat' || charType === 'bunny' || charType === 'alien' || charType === 'chef'));
+    const chosen = pickNaturalBrowserVoice(voices, wantsFemale, effectiveLang);
     if (chosen) utter.voice = chosen;
-    utter.pitch = charType === 'cat' ? 1.18 : charType === 'wizard' ? 0.88 : 1.0;
+    utter.lang = effectiveLang === 'hi' ? 'hi-IN' : effectiveLang === 'kn' ? 'kn-IN' : effectiveLang === 'ta' ? 'ta-IN' : effectiveLang === 'te' ? 'te-IN' : effectiveLang;
+    utter.pitch = (charType === 'cat' || charType === 'bunny' || charType === 'bird') ? 1.18 : charType === 'wizard' ? 0.88 : 1.0;
     utter.rate = 1.0;
     global.speechSynthesis.speak(utter);
   }
@@ -479,6 +561,8 @@
   global.StudioAudio = {
     NEURAL_VOICES,
     ensureContext,
+    detectTextLanguage,
+    translateText,
     resolveVoiceId,
     prepareNeuralSpeech,
     getCachedNeuralSpeech,
