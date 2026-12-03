@@ -24,6 +24,7 @@
   let rafId = 0;
   let lastSceneEntered = -1;
   let lastObjectUrl = null;
+  let browserTimers = [];
 
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const easeInOut = p => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
@@ -33,6 +34,11 @@
     const m = Math.floor(s / 60);
     const rem = s - m * 60;
     return `${String(m).padStart(2, '0')}:${rem.toFixed(1).padStart(4, '0')}`;
+  }
+
+  function clearBrowserTimers() {
+    for (const id of browserTimers) clearTimeout(id);
+    browserTimers = [];
   }
 
   function populateSelect(el, items) {
@@ -56,11 +62,55 @@
     populateSelect($('c2Emotion'), P.EMOTIONS);
   }
 
+  function buildSceneSpeechPlan(sc) {
+    const turns = [];
+    let cursor = 0.14;
+
+    const addTurn = (who, text, speaker, charType, slot) => {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      const prepared = window.StudioAudio.prepareSpeech(clean, charType, slot);
+      const wordEst = Math.max(1.5, clean.split(/\s+/).length * 0.42);
+      const speechDur = prepared ? prepared.duration : wordEst;
+      turns.push({
+        who,
+        text: clean,
+        speaker: speaker || '',
+        charType,
+        slot,
+        startOffset: cursor,
+        speechDur,
+        prepared
+      });
+      cursor += speechDur + 0.25;
+    };
+
+    if (sc.c1 && sc.c1.text) {
+      addTurn('c1', sc.c1.text, sc.c1.name || sc.speaker, sc.c1.type, 0);
+    }
+    if (sc.c2 && sc.c2.enabled && sc.c2.text) {
+      addTurn('c2', sc.c2.text, sc.c2.name || '', sc.c2.type, 1);
+    }
+
+    sc._turns = turns;
+    sc._speechTotalDur = turns.length ? cursor + 0.25 : 0;
+  }
+
   function rebuildTimeline() {
     timeline = [];
     let acc = 0;
+    const fitSpeech = $('fitSpeech').checked && $('voiceMode').value !== 'none';
+
     for (const sc of scenes) {
-      const d = sc.duration > 0 ? sc.duration : globalDur;
+      buildSceneSpeechPlan(sc);
+      let d;
+      if (sc.duration > 0) {
+        d = sc.duration;
+      } else if (fitSpeech && sc._speechTotalDur > 0) {
+        d = Math.max(globalDur, Math.ceil(sc._speechTotalDur * 10) / 10);
+      } else {
+        d = globalDur;
+      }
       timeline.push({ start: acc, end: acc + d, dur: d });
       acc += d;
     }
@@ -74,7 +124,8 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'scene-chip' + (idx === selectedIdx ? ' active' : '');
-      const label = sc.speaker ? `${idx + 1}. ${sc.speaker}` : `Scene ${idx + 1}`;
+      const names = [sc.c1.name, sc.c2.enabled ? sc.c2.name : ''].filter(Boolean);
+      const label = names.length ? `${idx + 1}. ${names.join(' & ')}` : `Scene ${idx + 1}`;
       btn.textContent = label;
       btn.title = sc.rawLine;
       btn.onclick = () => {
@@ -82,7 +133,7 @@
         renderSceneTabs();
         syncInspector();
         if (!playing && timeline[idx]) {
-          currentTime = timeline[idx].start + 0.45;
+          currentTime = timeline[idx].start + 0.35;
           drawAt(currentTime);
           updateTimelineUI();
         }
@@ -100,12 +151,14 @@
       return;
     }
     insp.style.display = 'block';
-    $('inspTitle').textContent = `Scene ${selectedIdx + 1}`;
-    $('inspSpeakerHint').textContent = sc.text.length > 38 ? sc.text.slice(0, 38) + '…' : sc.text;
+    const durInfo = timeline[selectedIdx] ? ` (${timeline[selectedIdx].dur.toFixed(1)}s)` : '';
+    $('inspTitle').textContent = `Scene ${selectedIdx + 1}${durInfo}`;
+    $('inspSpeakerHint').textContent = sc.text.length > 36 ? sc.text.slice(0, 36) + '…' : sc.text;
 
     $('scEnv').value = sc.env;
     $('scDur').value = String(sc.duration || 0);
 
+    if (document.activeElement !== $('c1Text')) $('c1Text').value = sc.c1.text || '';
     $('c1Type').value = sc.c1.type;
     $('c1Color').value = sc.c1.color;
     $('c1Action').value = sc.c1.action;
@@ -113,6 +166,7 @@
 
     $('c2Enabled').checked = Boolean(sc.c2.enabled);
     $('c2Controls').style.display = sc.c2.enabled ? 'block' : 'none';
+    if (document.activeElement !== $('c2Text')) $('c2Text').value = sc.c2.text || '';
     $('c2Type').value = sc.c2.type;
     $('c2Color').value = sc.c2.color;
     $('c2Action').value = sc.c2.action;
@@ -180,6 +234,43 @@
     return { index: 0, lt: 0, dur: 1 };
   }
 
+  function getTurnStateAt(sc, lt) {
+    const turns = sc._turns || [];
+    if (!turns.length) {
+      return {
+        activeTurn: null,
+        displayTurn: null,
+        isSpeakingAudio: false,
+        mouthLevel: 0
+      };
+    }
+
+    let current = turns[0];
+    for (const tr of turns) {
+      if (lt >= tr.startOffset) current = tr;
+    }
+
+    const elapsed = lt - current.startOffset;
+    const isSpeakingAudio = elapsed >= 0 && elapsed <= current.speechDur;
+    let mouthLevel = 0;
+    if (isSpeakingAudio) {
+      if ($('voiceMode').value === 'synth' || recording) {
+        mouthLevel = window.StudioAudio.getMouthLevelAt(current.prepared, elapsed);
+      } else if ($('voiceMode').value === 'browser') {
+        mouthLevel = 0.25 + 0.65 * Math.abs(Math.sin(lt * 13));
+      } else {
+        mouthLevel = 0.2 + 0.6 * Math.abs(Math.sin(lt * 12));
+      }
+    }
+
+    return {
+      activeTurn: isSpeakingAudio ? current : null,
+      displayTurn: current,
+      isSpeakingAudio,
+      mouthLevel
+    };
+  }
+
   function renderSingleScene(targetCtx, sc, si, lt, dur, globalT) {
     const W = cv.width;
     const H = cv.height;
@@ -202,22 +293,29 @@
     const textMode = $('textMode').value;
     const fontFam = $('font').value;
 
-    // Celebrate confetti behind/around characters
     if (sc.c1.action === 'celebrate' || (sc.c2.enabled && sc.c2.action === 'celebrate')) {
       window.CharacterEngine.drawConfetti(targetCtx, W, H, globalT, 42);
     }
 
-    // Character positioning
     const hasTwo = Boolean(sc.c2 && sc.c2.enabled);
     let c1X = hasTwo ? W * 0.34 : W * 0.5;
     if (!hasTwo && isMoving) {
       const enterP = clamp(lt / Math.min(1.6, dur * 0.55));
       c1X = W * (0.28 + 0.22 * easeInOut(enterP));
     }
+    const c2X = W * 0.66;
 
-    // Draw Character 2 first if enabled
+    const turnState = getTurnStateAt(sc, lt);
+    const dispTurn = turnState.displayTurn;
+    const speakingWho = turnState.activeTurn ? turnState.activeTurn.who : (dispTurn ? dispTurn.who : null);
+
+    const c1Speaking = turnState.isSpeakingAudio && speakingWho === 'c1';
+    const c2Speaking = turnState.isSpeakingAudio && speakingWho === 'c2';
+
+    const c1EffectiveAction = c1Speaking && sc.c1.action === 'idle' ? 'talk' : sc.c1.action;
+    const c2EffectiveAction = c2Speaking && sc.c2.action === 'idle' ? 'talk' : sc.c2.action;
+
     if (hasTwo) {
-      const c2X = W * 0.66;
       window.CharacterEngine.drawCharacter(targetCtx, {
         x: c2X,
         groundY,
@@ -225,16 +323,16 @@
         facing: -1,
         type: sc.c2.type,
         color: sc.c2.color,
-        action: sc.c2.action,
+        action: c2EffectiveAction,
         emotion: sc.c2.emotion,
         t: globalT + 0.35,
         lt,
-        name: sc.c2.name || ''
+        name: sc.c2.name || '',
+        talking: c2Speaking,
+        mouthOpen: c2Speaking ? turnState.mouthLevel : 0
       });
     }
 
-    // Draw Lead Character (c1)
-    const isSpeaking = textMode === 'bubble+sub' || textMode === 'bubble' || sc.c1.action === 'talk';
     window.CharacterEngine.drawCharacter(targetCtx, {
       x: c1X,
       groundY,
@@ -242,41 +340,45 @@
       facing: 1,
       type: sc.c1.type,
       color: sc.c1.color,
-      action: sc.c1.action,
+      action: c1EffectiveAction,
       emotion: sc.c1.emotion,
       t: globalT,
       lt,
-      name: sc.c1.name || sc.speaker || '',
-      talking: isSpeaking && lt < dur * 0.85
+      name: sc.c1.name || '',
+      talking: c1Speaking,
+      mouthOpen: c1Speaking ? turnState.mouthLevel : 0
     });
 
-    // Text / Captions Overlays
-    const bubbleAnchorY = groundY - 195 * baseScale;
-    const exitAlpha = clamp((dur - lt) / 0.3);
+    // Anchor bubble & text to the character assigned that text
+    if (dispTurn) {
+      const bubbleX = dispTurn.who === 'c2' && hasTwo ? c2X : c1X;
+      const bubbleY = groundY - 195 * baseScale;
+      const turnElapsed = Math.max(0, lt - dispTurn.startOffset);
+      const exitAlpha = clamp((dur - lt) / 0.3);
 
-    if (textMode === 'bubble+sub' || textMode === 'bubble') {
-      window.CharacterEngine.drawSpeechBubble(targetCtx, {
-        text: sc.text,
-        speaker: sc.speaker,
-        anchorX: c1X,
-        anchorY: bubbleAnchorY,
-        W,
-        H,
-        progress: lt,
-        fontFam,
-        scale: baseScale
-      });
+      if (textMode === 'bubble+sub' || textMode === 'bubble') {
+        window.CharacterEngine.drawSpeechBubble(targetCtx, {
+          text: dispTurn.text,
+          speaker: dispTurn.speaker,
+          anchorX: bubbleX,
+          anchorY: bubbleY,
+          W,
+          H,
+          progress: turnElapsed,
+          fontFam,
+          scale: baseScale
+        });
+      }
+
+      if (textMode === 'kinetic') {
+        window.CharacterEngine.drawKineticTitle(targetCtx, dispTurn.text, W, H, turnElapsed, Math.max(1.2, dispTurn.speechDur + 0.5), fontFam);
+      }
+
+      if (textMode === 'bubble+sub' || textMode === 'sub') {
+        window.CharacterEngine.drawSubtitles(targetCtx, dispTurn.text, dispTurn.speaker, W, H, fontFam, exitAlpha);
+      }
     }
 
-    if (textMode === 'kinetic') {
-      window.CharacterEngine.drawKineticTitle(targetCtx, sc.text, W, H, lt, dur, fontFam);
-    }
-
-    if (textMode === 'bubble+sub' || textMode === 'sub') {
-      window.CharacterEngine.drawSubtitles(targetCtx, sc.text, sc.speaker, W, H, fontFam, exitAlpha);
-    }
-
-    // Subtle scene badge top-right (except in pure no-text mode)
     if (textMode !== 'none') {
       targetCtx.save();
       targetCtx.fillStyle = 'rgba(255,255,255,0.68)';
@@ -307,10 +409,7 @@
       const prevIdx = si - 1;
       const prevDur = timeline[prevIdx].dur;
 
-      // Render outgoing scene to buffer
       renderSingleScene(bufCtx, scenes[prevIdx], prevIdx, prevDur - 0.02, prevDur, Math.max(0, timeline[prevIdx].end - 0.02));
-
-      // Render incoming scene to main canvas
       renderSingleScene(ctx, scenes[si], si, lt, dur, t);
 
       if (transitionType === 'fade') {
@@ -335,7 +434,6 @@
       renderSingleScene(ctx, scenes[si], si, lt, dur, t);
     }
 
-    // Subtle bottom playback progress hairline inside video
     if ($('textMode').value !== 'none' && totalDur > 0) {
       ctx.fillStyle = 'rgba(255,255,255,0.18)';
       ctx.fillRect(0, H - 5, W, 5);
@@ -344,7 +442,7 @@
     }
   }
 
-  function onEnterScene(si) {
+  function onEnterScene(si, ltInScene = 0) {
     const sc = scenes[si];
     if (!sc) return;
     if (si !== selectedIdx) {
@@ -352,15 +450,46 @@
       renderSceneTabs();
       syncInspector();
     }
+
+    window.StudioAudio.stopSpeech();
+    clearBrowserTimers();
     window.StudioAudio.playSceneSFX(sc.c1.action, $('sfxEnabled').checked);
-    window.StudioAudio.speakLine(sc.text, $('ttsEnabled').checked && !recording);
+
+    const voiceMode = $('voiceMode').value;
+    if (voiceMode === 'none') return;
+
+    const turns = sc._turns || [];
+    const useSynth = voiceMode === 'synth' || recording;
+
+    for (const tr of turns) {
+      const delay = tr.startOffset - ltInScene;
+      if (delay < -0.25) continue;
+      if (useSynth) {
+        if (tr.prepared) {
+          window.StudioAudio.playPreparedSpeech(tr.prepared, Math.max(0, delay));
+        }
+      } else if (voiceMode === 'browser') {
+        const ms = Math.max(0, delay * 1000);
+        if (ms <= 20) {
+          window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.slot);
+        } else {
+          const tid = setTimeout(() => {
+            if (playing && !recording) {
+              window.StudioAudio.speakBrowserTTS(tr.text, tr.charType, tr.slot);
+            }
+          }, ms);
+          browserTimers.push(tid);
+        }
+      }
+    }
   }
 
   function stopPlayback() {
     playing = false;
     cancelAnimationFrame(rafId);
+    clearBrowserTimers();
+    window.StudioAudio.stopSpeech();
     window.StudioAudio.stopMusic();
-    window.StudioAudio.stopVoiceover();
     $('play').textContent = '▶ Play';
   }
 
@@ -390,10 +519,10 @@
       prevNow = now;
       currentTime += dt;
 
-      const { index: si } = findSceneAt(currentTime);
+      const { index: si, lt } = findSceneAt(currentTime);
       if (si !== lastSceneEntered) {
         lastSceneEntered = si;
-        onEnterScene(si);
+        onEnterScene(si, lt);
       }
 
       drawAt(currentTime);
@@ -466,7 +595,6 @@
     updateTimelineUI();
   };
 
-  // Timeline scrubbing
   let scrubbing = false;
   function scrubFromClientX(clientX) {
     if (!totalDur || recording) return;
@@ -496,7 +624,6 @@
     scrubbing = false;
   });
 
-  // Snapshot PNG
   $('snapBtn').onclick = () => {
     const a = document.createElement('a');
     a.download = `character-scene-${selectedIdx + 1}.png`;
@@ -505,7 +632,6 @@
     $('status').textContent = 'Saved current frame as PNG.';
   };
 
-  // Export Video (Canvas + Web Audio)
   $('rec').onclick = () => {
     if (recording) return;
     if (!window.MediaRecorder || !cv.captureStream) {
@@ -525,13 +651,12 @@
     $('play').disabled = true;
     $('exportProgress').classList.add('show');
     $('exportProgressFill').style.width = '0%';
-    $('status').textContent = 'Rendering animated character video in real time…';
+    $('status').textContent = 'Rendering animated character video with voices in real time…';
 
     const fps = +$('fps').value || 30;
     const canvasStream = cv.captureStream(fps);
-    const audioStream = ($('musicStyle').value !== 'none' || $('sfxEnabled').checked)
-      ? window.StudioAudio.getExportStream()
-      : null;
+    const hasAnyAudio = $('musicStyle').value !== 'none' || $('sfxEnabled').checked || $('voiceMode').value !== 'none';
+    const audioStream = hasAnyAudio ? window.StudioAudio.getExportStream() : null;
 
     let combinedStream;
     if (audioStream && audioStream.getAudioTracks().length > 0) {
@@ -592,25 +717,27 @@
       $('out').style.display = 'block';
       const mb = (blob.size / (1024 * 1024)).toFixed(2);
       $('exportMetaBadge').textContent = `${ext.toUpperCase()} • ${mb} MB`;
-      $('status').textContent = 'Done! Your character video is ready to play and download below.';
+      $('status').textContent = 'Done! Your character video with voices is ready below.';
     };
 
     recorder.start(200);
     startPlayback(true, () => {
       setTimeout(() => {
         if (recorder.state !== 'inactive') recorder.stop();
-      }, 250);
+      }, 280);
     });
   };
 
-  // Inspector edits
   function updateSelectedScene(mutator) {
     const sc = scenes[selectedIdx];
     if (!sc) return;
     mutator(sc);
     sc.manual = true;
+    sc.text = sc.c1.text || sc.c2.text || '';
+    sc.speaker = sc.c1.text ? sc.c1.name : sc.c2.name;
     rebuildTimeline();
     renderSceneTabs();
+    syncInspector();
     renderTimelineTicks();
     if (!playing) {
       drawAt(currentTime);
@@ -620,6 +747,7 @@
 
   $('scEnv').onchange = () => updateSelectedScene(sc => { sc.env = $('scEnv').value; });
   $('scDur').onchange = () => updateSelectedScene(sc => { sc.duration = +$('scDur').value; });
+  $('c1Text').oninput = () => updateSelectedScene(sc => { sc.c1.text = $('c1Text').value; });
   $('c1Type').onchange = () => updateSelectedScene(sc => { sc.c1.type = $('c1Type').value; });
   $('c1Color').oninput = () => updateSelectedScene(sc => { sc.c1.color = $('c1Color').value; });
   $('c1Action').onchange = () => updateSelectedScene(sc => { sc.c1.action = $('c1Action').value; });
@@ -629,8 +757,8 @@
     updateSelectedScene(sc => {
       sc.c2.enabled = $('c2Enabled').checked;
     });
-    syncInspector();
   };
+  $('c2Text').oninput = () => updateSelectedScene(sc => { sc.c2.text = $('c2Text').value; });
   $('c2Type').onchange = () => updateSelectedScene(sc => { sc.c2.type = $('c2Type').value; });
   $('c2Color').oninput = () => updateSelectedScene(sc => { sc.c2.color = $('c2Color').value; });
   $('c2Action').onchange = () => updateSelectedScene(sc => { sc.c2.action = $('c2Action').value; });
@@ -639,10 +767,9 @@
   $('reparseBtn').onclick = () => {
     if (playing) stopPlayback();
     syncFromScript(false);
-    $('status').textContent = 'Re-detected characters, actions, and scenes from your script.';
+    $('status').textContent = 'Re-detected characters, dialogue, actions, and scenes from your script.';
   };
 
-  // Presets & global controls
   $('presetSelect').onchange = () => {
     const key = $('presetSelect').value;
     if (!key) return;
@@ -652,7 +779,7 @@
     currentTime = 0;
     syncFromScript(false);
     $('presetSelect').value = '';
-    $('status').textContent = 'Loaded preset story! Press ▶ Play to watch.';
+    $('status').textContent = 'Loaded preset story! Press ▶ Play to watch & hear the characters.';
   };
 
   $('themeToggle').onclick = () => {
@@ -663,9 +790,9 @@
     root.setAttribute('data-theme', next);
   };
 
-  ['txt', 'ratio', 'textMode', 'transition', 'font', 'dur'].forEach(id => {
+  ['txt', 'ratio', 'textMode', 'transition', 'font', 'dur', 'voiceMode', 'fitSpeech'].forEach(id => {
     $(id).addEventListener('input', () => {
-      if (playing && id === 'txt') stopPlayback();
+      if (playing && (id === 'txt' || id === 'voiceMode')) stopPlayback();
       syncFromScript(true);
     });
   });
@@ -674,7 +801,6 @@
     if (playing) window.StudioAudio.startMusic($('musicStyle').value);
   });
 
-  // Boot
   initDropdowns();
   syncFromScript(false);
 })();

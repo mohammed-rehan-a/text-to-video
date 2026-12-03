@@ -55,29 +55,29 @@
     welcome:
       'Alex: Welcome to our animated world!\n' +
       'Nova the robot waves hello in the futuristic city\n' +
-      'Alex & Nova dance together under the aurora\n' +
+      'Alex: Ready to dance, Nova? | Nova: Always ready!\n' +
       'A clever wizard casts a glowing spell in the forest\n' +
       'They jump and celebrate with confetti at sunset!',
     dialogue:
       'Maya: Hey Leo! Have you seen the new prototype?\n' +
       'Leo: Wait, you built the whole thing overnight?!\n' +
       'Maya: I was coding non-stop in the studio with coffee!\n' +
-      'Leo: That is awesome, let us celebrate together!',
+      'Leo: That is awesome! | Maya: Let us celebrate together!',
     space:
       'Captain Astro waves goodbye from the launchpad\n' +
       'Astro flies through outer space past glowing planets\n' +
-      'An alien greets Astro and does a silly dance!\n' +
+      'Alien: Greetings Astro! | Astro: Let us dance in space!\n' +
       'Astro and the alien jump and celebrate on the moon',
     wizard:
       'Merlin the wizard walks quietly through the misty forest\n' +
-      'Wait... Merlin thinks of a brilliant new spell!\n' +
+      'Merlin: Hmm, I have a brilliant new spell idea!\n' +
       'Merlin casts glowing magic sparks into the aurora sky\n' +
       'A sleepy cat mascot yawns and naps under the aurora',
     founder:
       'Sam: Hmm, what should we build next?\n' +
       'Sam gets a bright idea and starts coding fast at the studio\n' +
-      'The robot helper runs across the city delivering updates\n' +
-      'Launch day on the stage! Sam & Robot celebrate the win!'
+      'Nova the robot runs across the city delivering updates\n' +
+      'Sam: We launched! | Nova: Mission accomplished!'
   };
 
   const PALETTE = [
@@ -103,11 +103,10 @@
   ];
 
   const ACTION_RULES = [
-    { id: 'celebrate', re: /\b(celebrat(?:e|es|ed|ing)|cheers?|cheering|party|confetti|win|wins|victory|yay|hooray|congrats)\b/i },
+    { id: 'celebrate', re: /\b(celebrat(?:e|es|ed|ing)|cheers?|cheering|party|confetti|win|wins|victory|yay|hooray|congrats|launched)\b/i },
     { id: 'code', re: /\b(cod(?:e|es|ed|ing)|programs?|programming|hacks?|hacking|laptop|typ(?:e|es|ing)|developer|build(?:s|ing)?|computer|works?|working)\b/i },
     { id: 'think', re: /\b(thinks?|thought|thinking|wonders?|wondering|idea|hmm|ponders?|question|plans?)\b/i },
     { id: 'magic', re: /\b(casts?|casting|magic(?:al)?|spells?|wands?|enchants?|sparkles?|potions?|summons?)\b/i },
-    { id: 'code', re: /\b(cod(?:e|es|ed|ing)|programs?|programming|hacks?|hacking|laptop|typ(?:e|es|ing)|developer|build(?:s|ing)?|computer|works?|working)\b/i },
     { id: 'dance', re: /\b(danc(?:e|es|ed|ing)|groov(?:e|es|ing)|boogie|vib(?:e|es|ing)|disco|music|sings?|singing)\b/i },
     { id: 'fly', re: /\b(fl(?:y|ies|ew|ying)|soars?|soaring|hovers?|hovering|floats?|floating|jetpack|rocket|glid(?:e|es|ing))\b/i },
     { id: 'sleep', re: /\b(sleeps?|slept|sleeping|sleepy|naps?|napping|yawns?|yawning|tired|dreams?|dreaming|zzz|bedtime)\b/i },
@@ -159,9 +158,7 @@
     const hits = [];
     for (const r of ARCHETYPE_RULES) {
       const m = r.re.exec(text);
-      if (m) {
-        hits.push({ id: r.id, index: m.index, word: m[0] });
-      }
+      if (m) hits.push({ id: r.id, index: m.index, word: m[0] });
     }
     hits.sort((a, b) => a.index - b.index);
     return hits;
@@ -173,11 +170,10 @@
     return { speaker: m[1].trim(), text: m[2].trim() };
   }
 
-  function inferCharacterFromName(name, contextHint, castMap) {
+  function inferCharacterFromName(name, contextHint, castMap, castOrder) {
     const key = name.toLowerCase();
     if (castMap[key]) return castMap[key];
 
-    // Check name first, then optional context hint (only if single character context)
     let type = detectMatch(ARCHETYPE_RULES, name, null);
     if (!type && contextHint) {
       type = detectMatch(ARCHETYPE_RULES, contextHint, null);
@@ -185,9 +181,10 @@
     if (!type) {
       type = CHARACTER_TYPES[hashString(key) % CHARACTER_TYPES.length].id;
     }
-    const color = PALETTE[Object.keys(castMap).length % PALETTE.length];
-    const profile = { name, type, color };
+    const color = PALETTE[castOrder.length % PALETTE.length];
+    const profile = { name, type, color, slot: castOrder.length };
     castMap[key] = profile;
+    castOrder.push(profile);
     return profile;
   }
 
@@ -214,8 +211,30 @@
       .filter(Boolean);
 
     const castMap = {};
+    const castOrder = [];
     const envsOrder = ['aurora', 'city', 'forest', 'sunset', 'space', 'studio'];
     let lastExplicitEnv = null;
+
+    // Pre-scan named characters & "Name the role" hints across the whole script for consistent casting
+    for (const rawLine of lines) {
+      const namedRole = rawLine.match(/\b([A-Z][a-z]+)\s+the\s+(robot|wizard|astronaut|cat|ninja|alien|chef)\b/i);
+      if (namedRole) {
+        const nm = namedRole[1];
+        const role = namedRole[2].toLowerCase();
+        const key = nm.toLowerCase();
+        if (!castMap[key]) {
+          const p = { name: nm, type: role, color: PALETTE[castOrder.length % PALETTE.length], slot: castOrder.length };
+          castMap[key] = p;
+          castOrder.push(p);
+        } else {
+          castMap[key].type = role;
+        }
+      }
+      for (const seg of rawLine.split(/\s*\|\s*/)) {
+        const { speaker } = extractSpeaker(seg);
+        if (speaker) inferCharacterFromName(speaker, '', castMap, castOrder);
+      }
+    }
 
     return lines.map((rawLine, idx) => {
       const prev = prevScenes[idx];
@@ -224,136 +243,183 @@
         return prev;
       }
 
-      const { speaker, text } = extractSpeaker(rawLine);
-      const searchText = rawLine;
-      const orderedHits = findOrderedArchetypes(searchText);
-      const pair = detectTwoCharacters(rawLine, speaker);
+      const segments = rawLine.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
+      const hasTurnTaking = segments.length >= 2;
 
-      let c1Profile;
-      if (speaker) {
-        // Only pass contextHint if no pair so another character's keyword doesn't bleed in
-        c1Profile = inferCharacterFromName(speaker, pair ? '' : searchText, castMap);
-      } else if (pair && pair.first !== 'Lead') {
-        c1Profile = inferCharacterFromName(pair.first, '', castMap);
-      } else if (orderedHits.length > 0) {
-        const matchedType = orderedHits[0].id;
-        // Check if this type already has a named character in castMap
-        const existing = Object.values(castMap).find(p => p.type === matchedType);
-        c1Profile = existing || {
-          name: '',
-          type: matchedType,
-          color: PALETTE[idx % PALETTE.length]
-        };
-      } else {
-        const knownKeys = Object.keys(castMap);
-        if (knownKeys.length > 0 && /\b(they|he|she|it)\b/i.test(searchText)) {
-          c1Profile = castMap[knownKeys[0]];
-        } else {
-          c1Profile = {
-            name: '',
-            type: CHARACTER_TYPES[idx % 4].id,
-            color: PALETTE[idx % PALETTE.length]
-          };
-        }
-      }
-
-      // If line has "Nova the robot ...", register Nova in castMap so later scenes remember Nova!
-      const namedRoleMatch = searchText.match(/\b([A-Z][a-z]+)\s+the\s+(robot|wizard|astronaut|cat|ninja|alien|chef)\b/i);
-      if (namedRoleMatch) {
-        const charName = namedRoleMatch[1];
-        const role = namedRoleMatch[2].toLowerCase();
-        castMap[charName.toLowerCase()] = { name: charName, type: role, color: c1Profile.color };
-        if (!c1Profile.name) c1Profile.name = charName;
-      }
-
-      let c1Action = detectMatch(ACTION_RULES, searchText, speaker ? 'talk' : 'wave');
-      let c1Emotion = detectMatch(EMOTION_RULES, searchText, 'happy');
-      if (c1Action === 'sad') c1Emotion = 'sad';
-      if (c1Action === 'celebrate') c1Emotion = 'excited';
-      if (c1Action === 'sleep') c1Emotion = 'focused';
-
-      const explicitEnv = detectMatch(ENV_RULES, searchText, null);
+      const explicitEnv = detectMatch(ENV_RULES, rawLine, null);
       if (explicitEnv) lastExplicitEnv = explicitEnv;
       const env = explicitEnv || lastExplicitEnv || envsOrder[idx % envsOrder.length];
 
-      // Second character detection
+      let c1Profile = null;
+      let c2Profile = null;
       let c2Enabled = false;
-      let c2Type = 'robot';
-      let c2Color = '#00b8d9';
+      let c1Text = '';
+      let c2Text = '';
+      let c1Action = 'wave';
       let c2Action = 'idle';
+      let c1Emotion = 'happy';
       let c2Emotion = 'happy';
-      let c2Name = '';
 
-      if (pair) {
-        c2Enabled = true;
-        if (pair.second !== 'Partner') {
-          const p2 = inferCharacterFromName(pair.second, '', castMap);
-          c2Type = p2.type;
-          c2Color = p2.color;
-          c2Name = p2.name;
+      if (hasTurnTaking) {
+        const seg1 = extractSpeaker(segments[0]);
+        const seg2 = extractSpeaker(segments[1]);
+
+        const p1 = seg1.speaker
+          ? inferCharacterFromName(seg1.speaker, '', castMap, castOrder)
+          : (castOrder[0] || { name: 'Alex', type: 'hero', color: PALETTE[0] });
+        const p2 = seg2.speaker
+          ? inferCharacterFromName(seg2.speaker, '', castMap, castOrder)
+          : (castOrder[1] || { name: 'Nova', type: 'robot', color: PALETTE[1] });
+
+        // Keep left/right stage slots consistent if p1/p2 match castOrder[0] and castOrder[1]
+        const swapSlots = castOrder.length >= 2 &&
+          p1.name && p2.name &&
+          p1.name.toLowerCase() === castOrder[1].name.toLowerCase() &&
+          p2.name.toLowerCase() === castOrder[0].name.toLowerCase();
+
+        if (swapSlots) {
+          c1Profile = p2;
+          c2Profile = p1;
+          c1Text = seg2.text;
+          c2Text = seg1.text;
+          c1Action = detectMatch(ACTION_RULES, segments[1], 'talk');
+          c2Action = detectMatch(ACTION_RULES, segments[0], 'talk');
+          c1Emotion = detectMatch(EMOTION_RULES, segments[1], 'happy');
+          c2Emotion = detectMatch(EMOTION_RULES, segments[0], 'happy');
         } else {
-          const others = Object.values(castMap).filter(p => p.type !== c1Profile.type || p.name !== c1Profile.name);
-          if (others.length > 0) {
-            c2Type = others[0].type;
-            c2Color = others[0].color;
-            c2Name = others[0].name;
-          } else {
-            c2Type = c1Profile.type === 'robot' ? 'hero' : 'robot';
-            c2Color = PALETTE[(idx + 2) % PALETTE.length];
-          }
+          c1Profile = p1;
+          c2Profile = p2;
+          c1Text = seg1.text;
+          c2Text = seg2.text;
+          c1Action = detectMatch(ACTION_RULES, segments[0], 'talk');
+          c2Action = detectMatch(ACTION_RULES, segments[1], 'talk');
+          c1Emotion = detectMatch(EMOTION_RULES, segments[0], 'happy');
+          c2Emotion = detectMatch(EMOTION_RULES, segments[1], 'happy');
         }
-        c2Action = c1Action === 'talk' ? 'idle' : c1Action;
-        c2Emotion = c1Emotion;
-      } else if (orderedHits.length >= 2 && orderedHits[1].id !== c1Profile.type) {
-        // Two distinct character archetypes mentioned in the same sentence (e.g. "An alien greets Astro")
         c2Enabled = true;
-        c2Type = orderedHits[1].id;
-        const existing2 = Object.values(castMap).find(p => p.type === c2Type);
-        c2Color = existing2 ? existing2.color : PALETTE[(idx + 3) % PALETTE.length];
-        c2Name = existing2 ? existing2.name : '';
-        c2Action = c1Action === 'dance' || c1Action === 'celebrate' ? c1Action : 'wave';
-        c2Emotion = 'happy';
-      } else if (speaker && Object.keys(castMap).length >= 2) {
-        const others = Object.values(castMap).filter(p => p.name.toLowerCase() !== speaker.toLowerCase());
-        if (others.length > 0) {
+      } else {
+        const { speaker, text } = extractSpeaker(rawLine);
+        const orderedHits = findOrderedArchetypes(rawLine);
+        const pair = detectTwoCharacters(rawLine, speaker);
+
+        const action = detectMatch(ACTION_RULES, rawLine, speaker ? 'talk' : 'wave');
+        let emotion = detectMatch(EMOTION_RULES, rawLine, 'happy');
+        if (action === 'sad') emotion = 'sad';
+        if (action === 'celebrate') emotion = 'excited';
+        if (action === 'sleep') emotion = 'focused';
+
+        if (speaker) {
+          const spProfile = inferCharacterFromName(speaker, pair ? '' : rawLine, castMap, castOrder);
+          const isSecondSlot = castOrder.length >= 2 &&
+            spProfile.name.toLowerCase() === castOrder[1].name.toLowerCase();
+
+          if (isSecondSlot) {
+            // Keep castOrder[0] on Left listening, and put speaker (castOrder[1]) on Right speaking!
+            c1Profile = castOrder[0];
+            c2Profile = spProfile;
+            c2Enabled = true;
+            c1Text = '';
+            c2Text = text;
+            c1Action = 'idle';
+            c1Emotion = 'curious';
+            c2Action = action;
+            c2Emotion = emotion;
+          } else {
+            c1Profile = spProfile;
+            c1Text = text;
+            c1Action = action;
+            c1Emotion = emotion;
+            if (castOrder.length >= 2 && (pair || idx > 0)) {
+              c2Profile = castOrder[1];
+              c2Enabled = true;
+              c2Text = '';
+              c2Action = pair ? (action === 'talk' ? 'idle' : action) : 'idle';
+              c2Emotion = pair ? emotion : 'curious';
+            }
+          }
+        } else if (pair && pair.first !== 'Lead') {
+          c1Profile = inferCharacterFromName(pair.first, '', castMap, castOrder);
+          c2Profile = inferCharacterFromName(pair.second, '', castMap, castOrder);
           c2Enabled = true;
-          c2Type = others[0].type;
-          c2Color = others[0].color;
-          c2Name = others[0].name;
-          c2Action = 'idle';
-          c2Emotion = 'curious';
+          c1Text = text;
+          c2Text = '';
+          c1Action = action;
+          c2Action = action === 'talk' ? 'idle' : action;
+          c1Emotion = emotion;
+          c2Emotion = emotion;
+        } else if (orderedHits.length > 0) {
+          const firstType = orderedHits[0].id;
+          c1Profile = castOrder.find(p => p.type === firstType) || {
+            name: '',
+            type: firstType,
+            color: PALETTE[idx % PALETTE.length]
+          };
+          c1Text = text;
+          c1Action = action;
+          c1Emotion = emotion;
+          if (orderedHits.length >= 2 && orderedHits[1].id !== c1Profile.type) {
+            const secondType = orderedHits[1].id;
+            c2Profile = castOrder.find(p => p.type === secondType) || {
+              name: '',
+              type: secondType,
+              color: PALETTE[(idx + 3) % PALETTE.length]
+            };
+            c2Enabled = true;
+            c2Action = action === 'dance' || action === 'celebrate' ? action : 'wave';
+            c2Emotion = 'happy';
+          }
+        } else {
+          if (pair && castOrder.length >= 2) {
+            c1Profile = castOrder[0];
+            c2Profile = castOrder[1];
+            c2Enabled = true;
+            c1Text = text;
+            c1Action = action;
+            c2Action = action === 'talk' ? 'idle' : action;
+            c1Emotion = emotion;
+            c2Emotion = emotion;
+          } else {
+            c1Profile = castOrder[0] && /\b(they|he|she|it)\b/i.test(rawLine)
+              ? castOrder[0]
+              : { name: '', type: CHARACTER_TYPES[idx % 4].id, color: PALETTE[idx % PALETTE.length] };
+            c1Text = text;
+            c1Action = action;
+            c1Emotion = emotion;
+          }
         }
       }
 
-      const manualOverrides = preserveManual && prev && prev.manual ? prev : null;
+      if (!c2Profile) {
+        c2Profile = { name: '', type: c1Profile.type === 'robot' ? 'hero' : 'robot', color: PALETTE[(idx + 2) % PALETTE.length] };
+      }
+
+      const activeSpeaker = c1Text ? (c1Profile.name || '') : (c2Profile.name || '');
 
       return {
         id: idx,
         rawLine,
-        speaker: speaker || c1Profile.name,
-        text,
-        env: manualOverrides ? manualOverrides.env : env,
-        duration: manualOverrides ? manualOverrides.duration : 0,
-        c1: manualOverrides
-          ? manualOverrides.c1
-          : {
-              name: c1Profile.name,
-              type: c1Profile.type,
-              color: c1Profile.color,
-              action: c1Action,
-              emotion: c1Emotion
-            },
-        c2: manualOverrides
-          ? manualOverrides.c2
-          : {
-              enabled: c2Enabled,
-              name: c2Name,
-              type: c2Type,
-              color: c2Color,
-              action: c2Action,
-              emotion: c2Emotion
-            },
-        manual: Boolean(manualOverrides)
+        speaker: activeSpeaker,
+        text: c1Text || c2Text,
+        env,
+        duration: 0,
+        c1: {
+          name: c1Profile.name || '',
+          type: c1Profile.type,
+          color: c1Profile.color,
+          action: c1Action,
+          emotion: c1Emotion,
+          text: c1Text
+        },
+        c2: {
+          enabled: c2Enabled,
+          name: c2Profile.name || '',
+          type: c2Profile.type,
+          color: c2Profile.color,
+          action: c2Action,
+          emotion: c2Emotion,
+          text: c2Text
+        },
+        manual: false
       };
     });
   }

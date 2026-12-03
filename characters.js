@@ -275,7 +275,7 @@
     return { jx, jy, ex, ey };
   }
 
-  function drawFace(ctx, charType, emotion, t, talking, action) {
+  function drawFace(ctx, charType, emotion, t, talking, action, mouthOpen = null) {
     const isSleeping = action === 'sleep';
     const blinkCycle = t % 3.4;
     const isBlinking = blinkCycle > 3.24 || isSleeping;
@@ -400,13 +400,15 @@
     // Mouth / Lip-sync
     const mouthX = 2;
     const mouthY = 10;
-    const talkOpen = talking ? Math.abs(Math.sin(t * 14)) : 0;
+    const talkOpen = talking
+      ? (typeof mouthOpen === 'number' ? clamp(mouthOpen, 0, 1) : Math.abs(Math.sin(t * 14)))
+      : 0;
 
     if (charType === 'robot') {
       ctx.fillStyle = '#00f5d4';
       const bars = 4;
       for (let b = 0; b < bars; b++) {
-        const bh = talking ? 2 + Math.abs(Math.sin(t * 16 + b)) * 6 : 2.5;
+        const bh = talking ? 2 + talkOpen * (4 + (b % 2) * 3) + Math.abs(Math.sin(t * 16 + b)) * 2 : 2.5;
         ctx.fillRect(mouthX - 9 + b * 5, mouthY - bh / 2, 3.5, bh);
       }
       return;
@@ -417,7 +419,7 @@
       ctx.beginPath();
       ctx.arc(mouthX, mouthY, 3 + Math.sin(t * 1.8) * 1.2, 0, Math.PI * 2);
       ctx.fill();
-    } else if (talking && talkOpen > 0.25) {
+    } else if (talking && talkOpen > 0.14) {
       ctx.fillStyle = '#3c1528';
       ctx.beginPath();
       ctx.ellipse(mouthX, mouthY, 5.5, 2.5 + talkOpen * 4.5, 0, 0, Math.PI * 2);
@@ -463,7 +465,7 @@
     }
   }
 
-  function drawHead(ctx, charType, color, emotion, t, talking, action) {
+  function drawHead(ctx, charType, color, emotion, t, talking, action, mouthOpen = null) {
     const dark = shadeHex(color, -45);
     const light = shadeHex(color, 45);
 
@@ -494,7 +496,7 @@
       roundRectPath(ctx, -20, -16, 40, 28, 9);
       ctx.fill();
 
-      drawFace(ctx, charType, emotion, t, talking, action);
+      drawFace(ctx, charType, emotion, t, talking, action, mouthOpen);
       return;
     }
 
@@ -514,7 +516,7 @@
       ctx.arc(2, -1, 20, 0, Math.PI * 2);
       ctx.fill();
 
-      drawFace(ctx, 'hero', emotion, t, talking, action);
+      drawFace(ctx, 'hero', emotion, t, talking, action, mouthOpen);
 
       // Visor glass reflection
       ctx.fillStyle = 'rgba(120, 225, 255, 0.22)';
@@ -566,7 +568,7 @@
       ctx.ellipse(0, -1, 25, 23, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      drawFace(ctx, 'cat', emotion, t, talking, action);
+      drawFace(ctx, 'cat', emotion, t, talking, action, mouthOpen);
       return;
     }
 
@@ -591,7 +593,7 @@
       ctx.ellipse(0, -2, 24, 25, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      drawFace(ctx, 'alien', emotion, t, talking, action);
+      drawFace(ctx, 'alien', emotion, t, talking, action, mouthOpen);
       return;
     }
 
@@ -621,11 +623,11 @@
 
       ctx.fillStyle = color;
       ctx.fillRect(-23, -18, 46, 6);
-      drawFace(ctx, 'ninja', emotion, t, talking, action);
+      drawFace(ctx, 'ninja', emotion, t, talking, action, mouthOpen);
       return;
     }
 
-    drawFace(ctx, charType, emotion, t, talking, action);
+    drawFace(ctx, charType, emotion, t, talking, action, mouthOpen);
 
     if (charType === 'wizard') {
       // Wizard beard
@@ -819,7 +821,8 @@
       t = 0,
       lt = 0,
       name = '',
-      talking = false
+      talking = false,
+      mouthOpen = null
     } = opts;
 
     const pose = computePose(action, t, lt);
@@ -924,7 +927,7 @@
     ctx.save();
     ctx.translate(0, -76);
     ctx.rotate(pose.headTilt);
-    drawHead(ctx, type, color, emotion, t, isTalking, action);
+    drawHead(ctx, type, color, emotion, t, isTalking, action, mouthOpen);
     ctx.restore();
 
     // Front arm
