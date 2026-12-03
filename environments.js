@@ -745,7 +745,7 @@
     return `${prompt}|${rw}x${rh}`;
   }
 
-  function preloadAIImage(prompt, W, H) {
+  function preloadAIImage(prompt, W, H, envId = 'aurora') {
     if (!prompt) return Promise.resolve(null);
     if (global.location && global.location.protocol === 'file:') return Promise.resolve(null);
 
@@ -756,7 +756,7 @@
     if (aiPending.has(key)) return aiPending.get(key);
 
     const seed = hashPrompt(prompt);
-    const url = `/api/bg?prompt=${encodeURIComponent(prompt)}&w=${rw}&h=${rh}&seed=${seed}`;
+    const url = `/api/bg?prompt=${encodeURIComponent(prompt)}&env=${encodeURIComponent(envId)}&w=${rw}&h=${rh}&seed=${seed}`;
 
     const p = new Promise(resolve => {
       const img = new Image();

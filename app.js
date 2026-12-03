@@ -111,7 +111,7 @@
       : '';
 
     if (sc._aiPrompt && !window.SceneEnvironments.getCachedAIImage(sc._aiPrompt, cv.width, cv.height)) {
-      window.SceneEnvironments.preloadAIImage(sc._aiPrompt, cv.width, cv.height).then(img => {
+      window.SceneEnvironments.preloadAIImage(sc._aiPrompt, cv.width, cv.height, sc.env).then(img => {
         if (img && !playing && !recording) {
           drawAt(currentTime);
         }
@@ -611,7 +611,7 @@
     if ($('aiBgEnabled').checked) {
       for (const sc of scenes) {
         if (sc._aiPrompt && !window.SceneEnvironments.getCachedAIImage(sc._aiPrompt, cv.width, cv.height)) {
-          aiTasks.push(sc._aiPrompt);
+          aiTasks.push({ prompt: sc._aiPrompt, env: sc.env });
         }
       }
     }
@@ -623,8 +623,8 @@
       $('status').textContent = `Generating AI realistic backgrounds (${aiTasks.length}) & voices…`;
     }
 
-    const aiPromises = aiTasks.map(prompt =>
-      window.SceneEnvironments.preloadAIImage(prompt, cv.width, cv.height).then(res => {
+    const aiPromises = aiTasks.map(item =>
+      window.SceneEnvironments.preloadAIImage(item.prompt, cv.width, cv.height, item.env).then(res => {
         done++;
         if (totalAssets > 0) {
           $('status').textContent = `Preparing AI scenes & real voices… (${done}/${totalAssets})`;
